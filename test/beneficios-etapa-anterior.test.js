@@ -129,9 +129,10 @@ test('finEtapaPreviaDe da la fecha de corte solo para quien volvió',()=>{
 test('la fila cerrada dice hasta cuándo corrió, no "Activo desde"',()=>{
   const ctx=ctxEtapa();
   const texto=ctx.periodoBenefAsignado({Estado:'Activo','Fecha activación':VIEJO},'AI Tools',EGRESO);
-  assert.match(texto,/hasta su salida/);
+  assert.match(texto,/^Inactivo desde /);
+  assert.match(texto,/Salida de BEON/);
   assert.doesNotMatch(texto,/Activo desde/);
-  assert.match(ctx.badgeEstadoBenefHistorico('Activo',EGRESO),/Cerrado/);
+  assert.match(ctx.badgeEstadoBenefHistorico('Activo',EGRESO),/Inactivo/);
   // Y la que sigue corriendo no cambia
   assert.match(ctx.periodoBenefAsignado({Estado:'Activo','Fecha activación':NUEVO},'AI Tools',''),/Activo desde/);
 });

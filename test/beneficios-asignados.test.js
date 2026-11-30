@@ -58,20 +58,24 @@ test('periodoBenefAsignado: En pausa muestra el inicio y NUNCA una fecha de baja
   assert.doesNotMatch(t,/Baja/);
 });
 
-test('periodoBenefAsignado: Inactivo cierra el período con la baja', ()=>{
+test('periodoBenefAsignado: Inactivo se lee por cuándo terminó, sin perder el alta', ()=>{
   const t=ctx.periodoBenefAsignado({
     Estado:'Inactivo',
     'Fecha activación':'2021-06-03',
     'Fecha de baja':'2022-10-20',
   });
-  assert.match(t,/^Usado desde /);
-  assert.match(t,/ · Baja: /);
+  // Lo primero que se busca en un beneficio terminado es hasta cuándo corrió.
+  assert.match(t,/^Inactivo desde 20 de oct de 2022/);
+  // Y la fecha de alta no se pierde: queda al final, en gris.
+  assert.match(t,/alta: 03 de jun de 2021/);
 });
 
 // Varias filas del histórico migrado tienen "Terminó" sin fecha de fin — no
 // pueden dejar la fila sin texto ni imprimir "undefined".
 test('periodoBenefAsignado: Inactivo sin fechas no imprime undefined', ()=>{
-  assert.equal(ctx.periodoBenefAsignado({Estado:'Inactivo'}),'Sin fecha registrada');
+  // Dice el estado y además que falta la fecha, en vez de callar las dos cosas
+  // con un "Sin fecha registrada" que no distingue activo de dado de baja.
+  assert.equal(ctx.periodoBenefAsignado({Estado:'Inactivo'}),'Inactivo · sin fecha de baja');
   assert.equal(ctx.periodoBenefAsignado({Estado:'Activo'}),'Sin fecha registrada');
   assert.equal(ctx.periodoBenefAsignado({Estado:'En pausa'}),'En pausa · sin fecha de inicio');
 });
@@ -144,7 +148,7 @@ test('fecha de baja: volver a Activo limpia fecha y motivo', ()=>{
 // seguir reflejando la que se guardó, no la de carga.
 test('periodoBenefAsignado: muestra la fecha de baja que se guardó', ()=>{
   const t=ctx.periodoBenefAsignado({Estado:'Inactivo','Fecha activación':'2022-06-03','Fecha de baja':'2022-10-20'});
-  assert.match(t,/Baja: 20 de oct de 2022/);
+  assert.match(t,/Inactivo desde 20 de oct de 2022/);
 });
 
 // ─── Blogpost ─────────────────────────────────────────────────────────────────
@@ -390,8 +394,10 @@ test('los beneficios que sí corren en el tiempo siguen diciendo "Activo desde"'
 
 test('al darse de baja, un acceso conserva la fecha en que se compartió', ()=>{
   const f={'Fecha activación':'2024-07-26','Fecha de baja':'2025-01-31',Estado:'Inactivo'};
-  assert.equal(ctx.periodoBenefAsignado(f,"O'Reilly"),
-    'Credenciales compartidas el 26 de jul de 2024 · Baja: 31 de ene de 2025');
+  // Un acceso dado de baja se lee como todo lo que terminó, y la fecha en que
+  // se compartió queda al final.
+  assert.match(ctx.periodoBenefAsignado(f,"O'Reilly"),/^Inactivo desde 31 de ene de 2025/);
+  assert.match(ctx.periodoBenefAsignado(f,"O'Reilly"),/alta: 26 de jul de 2024/);
   // Un blogpost publicado no se "cierra": no lleva baja aunque esté inactivo
   assert.equal(ctx.periodoBenefAsignado(f,'Blogpost'),'Fecha de publicación: 26 de jul de 2024');
 });
@@ -503,8 +509,8 @@ test('Hardware Bonus dice "Usado el", no "Activo desde"', ()=>{
 
 test('una compra dada de baja conserva la fecha en que se usó', ()=>{
   const f={'Fecha activación':'2026-01-10','Fecha de baja':'2026-06-30',Estado:'Inactivo'};
-  assert.equal(ctx.periodoBenefAsignado(f,'Hardware Bonus'),
-    'Usado el 10 de ene de 2026 · Baja: 30 de jun de 2026');
+  assert.match(ctx.periodoBenefAsignado(f,'Hardware Bonus'),/^Inactivo desde 30 de jun de 2026/);
+  assert.match(ctx.periodoBenefAsignado(f,'Hardware Bonus'),/alta: 10 de ene de 2026/);
 });
 
 // ─── La fila de un curso de Udemy ─────────────────────────────────────────────

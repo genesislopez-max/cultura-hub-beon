@@ -1067,6 +1067,86 @@ function asignacionesAnterioresAlIngreso(asignaciones){
 function consumeTopeBeneficios(nombreBeneficio){
   return !esBeneficioCertifications(nombreBeneficio);
 }
+// ─── Cierre automático al dejar BEON ─────────────────────────────────────────
+// Cuando alguien deja BEON sus beneficios dejan de correr, pero eso dependía
+// de que alguien se acordara de marcarlos a mano, uno por uno. El resultado
+// fueron tres formas distintas de resolver el mismo caso: uno quedó en Activo,
+// a otro le cargaron una baja con fecha equivocada, y un tercero se eliminó.
+//
+// Ahora lo hace el Hub al registrar el egreso: Estado Inactivo, Fecha de baja
+// igual a la fecha de salida, y el motivo que lo explica.
+const MOTIVO_SALIDA_BEON='Salida de BEON';
+
+// Las que hay que cerrar: las que siguen activas y venían de antes de la
+// salida. Una asignación con su baja ya cargada no se toca —ese dato lo puso
+// alguien a propósito—, y una posterior a la fecha de salida tampoco: es de la
+// etapa siguiente de una persona que se fue y volvió.
+function asignacionesACerrarPorEgreso(asignaciones,fechaEgreso){
+  return (asignaciones||[]).filter(a=>{
+    const f=a?.fields||{};
+    if((f.Estado||'Activo')!=='Activo') return false;
+    const act=f['Fecha activación']||'';
+    return !act||act<=fechaEgreso;
+  });
+}
+
+// Pasa a Inactivo los beneficios de alguien que deja BEON. Devuelve cuántos
+// tocó, para poder decirlo: una escritura en varios registros a la vez no
+// puede pasar sin que se vea.
+//
+// Si no se pueden leer las asignaciones no se escribe nada: cerrar a ciegas
+// sería peor que no cerrar.
+async function cerrarBeneficiosPorEgreso(nombre,fechaEgreso){
+  if(!nombre||!fechaEgreso) return 0;
+  const asignaciones=await pedirPorPersona('Beneficios Asignados','Persona',nombre).catch(()=>null);
+  if(!asignaciones) return 0;
+  let cerrados=0;
+  for(const a of asignacionesACerrarPorEgreso(asignaciones,fechaEgreso)){
+    const ok=await atPatch(`Beneficios Asignados/${a.id}`,{
+      Estado:'Inactivo',
+      'Fecha de baja':fechaEgreso,
+      'Motivo de baja':MOTIVO_SALIDA_BEON,
+    }).then(()=>true).catch(()=>false);
+    if(ok) cerrados++;
+  }
+  return cerrados;
+}
+
+// Las que reabrir si se deshace el egreso: SOLO las que cerró esta automación
+// en esa misma fecha. Una baja que cargó una persona a mano no se toca, aunque
+// coincida la fecha: no fue el Hub quien la puso y no le corresponde deshacerla.
+function asignacionesAReabrirPorEgreso(asignaciones,fechaEgreso){
+  return (asignaciones||[]).filter(a=>{
+    const f=a?.fields||{};
+    return f['Motivo de baja']===MOTIVO_SALIDA_BEON&&f['Fecha de baja']===fechaEgreso;
+  });
+}
+
+async function reabrirBeneficiosPorEgreso(nombre,fechaEgreso){
+  if(!nombre||!fechaEgreso) return 0;
+  const asignaciones=await pedirPorPersona('Beneficios Asignados','Persona',nombre).catch(()=>null);
+  if(!asignaciones) return 0;
+  let reabiertos=0;
+  for(const a of asignacionesAReabrirPorEgreso(asignaciones,fechaEgreso)){
+    const ok=await atPatch(`Beneficios Asignados/${a.id}`,{
+      Estado:'Activo','Fecha de baja':null,'Motivo de baja':null,
+    }).then(()=>true).catch(()=>false);
+    if(ok) reabiertos++;
+  }
+  return reabiertos;
+}
+
+// Texto para el toast. Decir "3 beneficios pasaron a Inactivo" es la única
+// forma de que una escritura en varios registros no quede invisible.
+function textoBeneficiosCerrados(cantidad){
+  if(!cantidad) return '';
+  return ` — ${cantidad} beneficio${cantidad!==1?'s':''} ${cantidad!==1?'pasaron':'pasó'} a Inactivo`;
+}
+function textoBeneficiosReabiertos(cantidad){
+  if(!cantidad) return '';
+  return ` — ${cantidad} beneficio${cantidad!==1?'s':''} ${cantidad!==1?'vuelven':'vuelve'} a Activo`;
+}
+
 // Cuántos beneficios DISTINTOS tiene la persona, no cuántas asignaciones.
 // Alguien con 12 cursos de Udemy y las credenciales de O'Reilly recompartidas
 // dos veces tiene 3 beneficios, no 15: son tres cosas que se le cubren, con

@@ -663,7 +663,10 @@ function finDeBenefAsignado(fields,finEtapa){
     return finEtapa?{fecha:finEtapa,motivo:'Salida de BEON'}:null;
   }
   if(estado==='En pausa') return null;   // no terminó: está pausado
-  return {fecha:fechaBaja||'',motivo:motivoBaja?`Baja: ${motivoBaja}`:'',
+  // "Salida de BEON" se lee solo; los demás motivos llevan "Baja:" adelante
+  // para distinguir el motivo del hecho de haberse ido.
+  return {fecha:fechaBaja||'',
+    motivo:!motivoBaja?'':(motivoBaja===MOTIVO_SALIDA_BEON?motivoBaja:`Baja: ${motivoBaja}`),
     // Una baja posterior a la salida no puede ser: el beneficio no siguió
     // corriendo después de que la persona se fuera. Se muestra la fecha
     // cargada —no se la corrige sola— con el aviso al lado, que es lo que

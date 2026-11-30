@@ -18,6 +18,9 @@ const PERSONAS=[
     'Fecha de egreso':'2026-09-17','Fecha de reingreso':'2026-10-01','Nivel Loyalty':'Lightning'}},
   // Sigue en BEON: su beneficio se dio de baja por un motivo propio
   {id:'p3',fields:{Nombre:'Ana Activa','Rol en empresa':'Engineer','Fecha de ingreso':'2020-01-01','Nivel Loyalty':'Thunder'}},
+  // Se fue y volvió, con puntuales viejos que nunca se marcaron
+  {id:'p4',fields:{Nombre:'Volvio Acá','Rol en empresa':'Engineer','Fecha de ingreso':'2022-01-01',
+    'Fecha de egreso':'2025-02-28','Fecha de reingreso':'2025-09-01','Nivel Loyalty':'Ray'}},
 ];
 const BENEFICIOS=[
   {id:'bAI',fields:{Beneficio:'AI Tools',Categoria:'Herramientas',Valor:20,Grupo:'Ambos',Estado:'Activo'}},
@@ -33,6 +36,10 @@ const ASIGNADOS=[
   // Ana: baja normal, con su motivo
   {id:'a4',fields:{Persona:'Ana Activa',Beneficio:['bUd'],Monto:50,'Fecha activación':'2021-03-01',
     Estado:'Inactivo','Fecha de baja':'2021-12-11','Motivo de baja':'Dropped Classes'}},
+  // De la etapa vieja de quien volvió: un puntual nunca marcado
+  {id:'a5',fields:{Persona:'Volvio Acá',Beneficio:['bUd'],Monto:50,'Fecha activación':'2024-02-10',Estado:'Activo'}},
+  // Y uno de su etapa nueva, que sí corre
+  {id:'a6',fields:{Persona:'Volvio Acá',Beneficio:['bAI'],Monto:20,'Fecha activación':'2025-10-01',Estado:'Activo'}},
 ];
 const TABLAS={Personas:PERSONAS,Beneficios:BENEFICIOS,'Beneficios Asignados':ASIGNADOS,'Presupuesto Loyalty':[],
   Proyectos:[],Checklist:[],Eventos:[],Capacitaciones:[],'Ambassador Week':[],'Off Sites':[],'Get Together':[],
@@ -63,6 +70,7 @@ const TABLAS={Personas:PERSONAS,Beneficios:BENEFICIOS,'Beneficios Asignados':ASI
     const esperar=ms=>new Promise(r=>setTimeout(r,ms));
     await esperar(400);
     const limpio=el=>el?el.textContent.replace(/\s+/g,' ').trim():'';
+    let activosDeLaCard='';
     const card=async(nombre,nivel)=>{
       await verBenefPersona(nombre,'Engineers & Tech',nivel);
       await esperar(450);
@@ -71,6 +79,7 @@ const TABLAS={Personas:PERSONAS,Beneficios:BENEFICIOS,'Beneficios Asignados':ASI
         sub:limpio(el.querySelector('.bp-detalle-row-sub')),
         badge:limpio(el.querySelector('.badge')),
       }));
+      activosDeLaCard=limpio(document.querySelector('.bp-detalle-section-badge'));
       document.getElementById('bp-detalle-overlay').classList.remove('open');
       return filas;
     };
@@ -83,7 +92,12 @@ const TABLAS={Personas:PERSONAS,Beneficios:BENEFICIOS,'Beneficios Asignados':ASI
       cartel=limpio(document.getElementById('confirm-overlay'));
       document.getElementById('confirm-overlay')?.classList.remove('open'); }
     document.getElementById('bp-detalle-overlay').classList.remove('open');
-    return {cartel,jho:await card('Jhonatan Laguna','Ray'),
+    // El contador se guarda JUSTO después de su card: card() lo pisa en cada
+    // llamada, y leerlo al final daba el de la última persona renderizada.
+    const volvio=await card('Volvio Acá','Ray');
+    const volvioActivos=activosDeLaCard;
+    return {cartel,volvio,volvioActivos,
+            jho:await card('Jhonatan Laguna','Ray'),
             henry:await card('Henry Gomez Lofiero','Lightning'),
             ana:await card('Ana Activa','Thunder')};
   });
@@ -92,6 +106,7 @@ const TABLAS={Personas:PERSONAS,Beneficios:BENEFICIOS,'Beneficios Asignados':ASI
   mostrar('Jhonatan Laguna — se fue el 15/05/2026',r.jho);
   mostrar('Henry Gomez Lofiero — se fue el 17/09/2026, baja cargada el 15/10/2026',r.henry);
   mostrar('Ana Activa — sigue en BEON, baja con motivo propio',r.ana);
+  mostrar('Volvio Acá — se fue el 28/02/2025 y volvió · '+r.volvioActivos,r.volvio);
   console.log('\n── Cartel al borrar el beneficio de alguien que ya no está ──\n  ',r.cartel);
   await browser.close();
 
@@ -118,6 +133,15 @@ const TABLAS={Personas:PERSONAS,Beneficios:BENEFICIOS,'Beneficios Asignados':ASI
   // 4 · Borrar el de alguien que ya no está dice qué se pierde
   if(!/ya figura como Inactivo/.test(r.cartel)) fallas.push('el cartel no dice que el beneficio ya figura inactivo: '+r.cartel);
   if(!/borra el historial/.test(r.cartel)) fallas.push('el cartel no advierte que se pierde el historial: '+r.cartel);
+
+  // 5 · Quien vuelve no tiene que ver nada de su etapa anterior como activo
+  if(!/^1 activos/.test(r.volvioActivos)) fallas.push('al volver le cuenta algo de su etapa anterior: '+r.volvioActivos);
+  const viejoPuntual=r.volvio.find(f=>/Udemy/.test(f.titulo));
+  if(viejoPuntual&&viejoPuntual.badge!=='Inactivo') fallas.push('el puntual viejo figura activo: '+viejoPuntual.badge);
+  // Y su fila tiene que explicar desde cuándo, no solo el badge
+  if(viejoPuntual&&!/inactivo desde su salida \(28 de feb de 2025\)/.test(viejoPuntual.sub)) fallas.push('el puntual dice Inactivo pero no desde cuándo: '+viejoPuntual.sub);
+  const nuevo=r.volvio.find(f=>/AI Tools/.test(f.titulo));
+  if(nuevo&&nuevo.badge!=='Activo') fallas.push('el de su etapa nueva no figura activo: '+nuevo.badge);
 
   console.log(fallas.length?'\n❌ '+fallas.join('\n❌ '):'\n✅ Todo lo que terminó se lee igual: cuándo y por qué, con el estado real');
   process.exit(fallas.length?1:0);

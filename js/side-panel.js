@@ -701,7 +701,14 @@ function periodoBenefAsignado(fields,nombreBeneficio,finEnBeon){
   }
 
   if(etiquetaPuntual){
-    return fechaAct?`${etiquetaPuntual} ${fmt(fechaAct)}`:'Sin fecha registrada';
+    if(!fechaAct) return 'Sin fecha registrada';
+    const base=`${etiquetaPuntual} ${fmt(fechaAct)}`;
+    // El hecho ya ocurrió y su fecha no cambia: el curso se compró, las
+    // credenciales se compartieron. Pero si la persona dejó BEON, eso no es
+    // parte de lo que se le cubre hoy, y el badge ya dice "Inactivo" — sin
+    // esta aclaración la fila no explica desde cuándo, y queda leyéndose como
+    // algo vigente al lado de un badge que dice lo contrario.
+    return finEnBeon?`${base} · inactivo desde su salida (${fmt(finEnBeon)})`:base;
   }
   if(estado==='En pausa'){
     return fechaAct?`En pausa · empezó el ${fmt(fechaAct)}`:'En pausa · sin fecha de inicio';

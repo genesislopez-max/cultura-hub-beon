@@ -183,12 +183,29 @@ test('una baja posterior a la salida se señala en vez de corregirse sola', ()=>
   assert.match(t,/posterior a su salida \(17 de sept de 2026\)/);
 });
 
-test('los puntuales no cambian: la fecha del hecho es la misma se haya ido o no', ()=>{
+test('en un puntual, la fecha del hecho no cambia — pero se dice desde cuándo no corre', ()=>{
   const ctx=ctxBenef();
   const conSalida=ctx.periodoBenefAsignado({Estado:'Activo','Fecha activación':'2024-05-10'},'Courses/Certifications','2025-06-30');
   const sinSalida=ctx.periodoBenefAsignado({Estado:'Activo','Fecha activación':'2024-05-10'},'Courses/Certifications','');
-  assert.equal(conSalida,sinSalida);
-  assert.match(conSalida,/^Solicitado el /);
+  // El hecho ya ocurrió y su fecha es la misma en los dos casos: el curso se
+  // solicitó ese día, se haya ido la persona o no.
+  assert.match(sinSalida,/^Solicitado el 10 de may de 2024$/);
+  assert.match(conSalida,/^Solicitado el 10 de may de 2024 · /);
+  // Pero si la persona dejó BEON, el badge dice "Inactivo": la fila tiene que
+  // explicar desde cuándo, o se lee como algo vigente al lado de un badge que
+  // dice lo contrario.
+  assert.match(conSalida,/inactivo desde su salida \(30 de jun de 2025\)/);
+  assert.match(ctx.badgeEstadoBenefHistorico('Activo','2025-06-30'),/>Inactivo</);
+});
+
+test('un puntual con baja propia manda sobre la salida, como el resto', ()=>{
+  const ctx=ctxBenef();
+  // Si tiene su baja cargada, se lee con el formato de todo lo terminado.
+  const t=ctx.periodoBenefAsignado(
+    {Estado:'Inactivo','Fecha activación':'2024-05-10','Fecha de baja':'2024-11-01','Motivo de baja':'Dropped Classes'},
+    'Courses/Certifications','2025-06-30');
+  assert.match(t,/^Inactivo desde 01 de nov de 2024 · Baja: Dropped Classes/);
+  assert.doesNotMatch(t,/inactivo desde su salida/);
 });
 
 test('badgeEstadoBenefHistorico: verde "Activo" solo para quien sigue en BEON', ()=>{

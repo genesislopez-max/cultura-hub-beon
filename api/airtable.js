@@ -70,6 +70,24 @@ const ROLES_PUEDEN_ESCRIBIR=new Set(['full','hr']);
 // Excepción: el feedback de la plataforma lo tiene que poder mandar cualquiera
 // — es el canal para avisar justamente que algo no se puede hacer.
 const TABLAS_ESCRIBE_CUALQUIERA=new Set(['Feedback - Plataforma']);
+
+// El campo que decide quién entra al Hub y con qué nivel. Solo lo concede
+// "full": si lo pudiera tocar HR —que también escribe en Personas— podría
+// darse a sí misma acceso total, y esconder el campo en el formulario no
+// impediría nada, porque el pedido se puede armar a mano desde el navegador.
+const CAMPO_ACCESO='Acceso';
+const ROLES_CONCEDEN_ACCESO=new Set(['full']);
+
+// Los dos formatos que manda el Hub: PATCH {fields}, POST {records:[{fields}]}.
+function camposEscritos(body){
+  const propios=body&&typeof body==='object'?body.fields:null;
+  const deRegistros=(body?.records||[]).map(r=>r?.fields).filter(Boolean);
+  return [propios,...deRegistros].filter(Boolean);
+}
+function intentaEscribirAcceso(tabla,body){
+  if(tabla!=='Personas') return false;
+  return camposEscritos(body).some(f=>Object.prototype.hasOwnProperty.call(f,CAMPO_ACCESO));
+}
 const METODOS_LECTURA=new Set(['GET','HEAD','OPTIONS']);
 
 function pasaFiltroGrupo(grupoRecord,grupoPermitido){
@@ -203,6 +221,12 @@ module.exports=async(req,res)=>{
   // tabla puntual. Se responde 403 con un mensaje explicativo (no el "No
   // autorizado." genérico) para que quien lo reciba entienda que es por rol y
   // no un error de configuración.
+  // Se rechaza en vez de ignorar el campo en silencio: quien lo intentó tiene
+  // que enterarse de que no se guardó, y no creer que quedó aplicado.
+  if(!METODOS_LECTURA.has(req.method)&&!ROLES_CONCEDEN_ACCESO.has(rol)&&intentaEscribirAcceso(tabla,req.body)){
+    res.status(403).json({error:{origen:'hub',message:'El nivel de acceso al Hub solo lo puede cambiar un usuario Full.'}});
+    return;
+  }
   if(!METODOS_LECTURA.has(req.method)&&!ROLES_PUEDEN_ESCRIBIR.has(rol)&&!TABLAS_ESCRIBE_CUALQUIERA.has(tabla)){
     // origen:'hub' marca que el error lo generamos nosotros y no Airtable, para
     // que el cliente lo muestre tal cual (ver atRequest en js/api.js).
@@ -288,3 +312,4 @@ module.exports=async(req,res)=>{
 
 module.exports.grupoBeneficiosEfectivo=grupoBeneficiosEfectivo;
 module.exports.normalizarNombrePersona=normalizarNombrePersona;
+module.exports.intentaEscribirAcceso=intentaEscribirAcceso;

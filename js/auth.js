@@ -49,6 +49,12 @@ function rolUsuarioActual(){
 // api/airtable.js); esto es solo para no mostrar botones que van a devolver
 // 403. Tiene que quedar en sincronía con esa lista.
 const ROLES_ESCRITURA=new Set(['full','hr']);
+// El nivel de acceso al Hub lo concede solo "full". El bloqueo REAL está en el
+// servidor (ver ROLES_CONCEDEN_ACCESO en api/airtable.js): esto solo decide si
+// el campo se puede editar o se muestra de sola lectura.
+function puedeConcederAcceso(){
+  return rolUsuarioActual()==='full';
+}
 function puedeEscribir(){
   return ROLES_ESCRITURA.has(rolUsuarioActual());
 }

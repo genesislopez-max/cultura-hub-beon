@@ -413,14 +413,21 @@ async function deleteEgreso(checklistId, nombre){
   await atDelete('Checklist', checklistId).catch(()=>{});
 
   const pRecs=await atGet('Personas',`&filterByFormula={Nombre}="${nombre.replace(/"/g,'\\"')}"`).then(d=>d.records||[]).catch(()=>[]);
+  // La fecha que tenía antes de borrarla: es la que identifica los beneficios
+  // que cerró el Hub por ese egreso.
+  const egresoPrevio=pRecs[0]?.fields?.['Fecha de egreso']||'';
   for(const p of pRecs){
     await atPatch(`Personas/${p.id}`,{'Fecha de egreso':''}).catch(()=>{});
   }
+  // Si la persona vuelve a figurar activa, sus beneficios también. Se reabren
+  // solo los que cerró el Hub con esa fecha: una baja que cargó alguien a mano
+  // no se toca.
+  const reabiertos=await reabrirBeneficiosPorEgreso(nombre,egresoPrevio);
 
   delete clState[checklistId];
   delete recMeta[checklistId];
 
-  toast(`Offboarding de ${nombre} eliminado ✓ — vuelve a figurar como activo`);
+  toast(`Offboarding de ${nombre} eliminado ✓ — vuelve a figurar como activo${textoBeneficiosReabiertos(reabiertos)}`);
   await loadAll();
 }
 

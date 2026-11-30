@@ -288,7 +288,21 @@ function abrirEdicionPersona(nombre){
     save:async()=>{
       const fields=leerPersonaCompletaForm(true);
       if(!fields) return false;
+      // La fecha de egreso también se puede cargar desde acá, no solo desde el
+      // form de offboarding: si no, por este camino los beneficios quedarían
+      // corriendo. Solo cuando la fecha CAMBIA — guardar otro campo no tiene
+      // por qué volver a tocar los beneficios.
+      const egresoAntes=persona.fields['Fecha de egreso']||'';
+      const egresoAhora=fields['Fecha de egreso']||'';
       await atPatch(`Personas/${persona.id}`,fields);
+      if(egresoAhora&&egresoAhora!==egresoAntes){
+        return `Guardado ✓${textoBeneficiosCerrados(await cerrarBeneficiosPorEgreso(nombre,egresoAhora))}`;
+      }
+      if(!egresoAhora&&egresoAntes){
+        // Se le quitó la fecha: vuelve a figurar activa, y lo que cerró el Hub
+        // con esa fecha se reabre.
+        return `Guardado ✓${textoBeneficiosReabiertos(await reabrirBeneficiosPorEgreso(nombre,egresoAntes))}`;
+      }
       return true;
     },
   });
@@ -597,12 +611,15 @@ ${campoFechaFinProyecto('f-proy','Activo','')}`,
       await atPost('Checklist',{Persona:nombre,Tipo:'Egreso',Fecha:v('f-egr-fecha'),EstadoKanban:'Aviso dado'});
       const persona=cachePersonasRaw.find(p=>(p.fields.Nombre||'').trim()===nombre.trim());
       if(persona) await atPatch(`Personas/${persona.id}`,{'Fecha de egreso':v('f-egr-ultimo-dia')});
+      // Sus beneficios dejan de correr con ella. Hacerlo acá es lo que evita
+      // que dependa de que alguien se acuerde de marcarlos a mano después.
+      const cerrados=await cerrarBeneficiosPorEgreso(nombre,v('f-egr-ultimo-dia'));
       sendSlack(`👋 *Offboarding registrado en el Hub*\n${nombre} — último día: ${fmt(v('f-egr-ultimo-dia'))}`);
       // Refresca el board de Offboarding ya mismo — si esperamos al loadAll()
       // genérico (recarga todo el Hub en cadena), la tarjeta nueva tarda
       // varios segundos en aparecer y da la sensación de que no se guardó.
       await loadKanbanEgresos();
-      return true;
+      return `Offboarding registrado ✓${textoBeneficiosCerrados(cerrados)}`;
     }},
 
   checklist:{title:'Nuevo checklist',

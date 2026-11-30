@@ -242,7 +242,11 @@ async function saveRecord(){
     const ok=await form.save();
     if(ok!==false){
       closeModal();
-      toast('Guardado ✓');
+      // Un form puede devolver un TEXTO en vez de true cuando el guardado hizo
+      // algo más que guardar ese registro —por ejemplo, el offboarding, que
+      // además pasa los beneficios a Inactivo—. Una escritura en varios
+      // registros a la vez no puede quedar tapada por un "Guardado ✓" genérico.
+      toast(typeof ok==='string'&&ok?ok:'Guardado ✓');
       // Los forms con sinRecargar:true no alimentan ninguna sección del Hub
       // (Feedback), así que no hay nada que refrescar. Evitarlo no es solo
       // velocidad: loadAll() recarga varias tablas de la base, algunas

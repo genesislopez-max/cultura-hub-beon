@@ -79,6 +79,48 @@ function nivelesDelForm(v){
 // tarjeta del Kanban de Ingresos/Egresos. mostrarEgreso solo se activa al
 // editar: la fecha de egreso se carga desde la pestaña de Egresos, no al
 // dar de alta a alguien nuevo.
+// Las opciones del campo Acceso. Para cada nivel se prefiere la etiqueta tal
+// como ya está escrita en la base: los pedidos van con typecast, así que un
+// "Equipo" contra un "equipo" no falla — crea una opción nueva al lado de la
+// buena y parte de la gente queda con una y parte con otra.
+function opcionesAccesoHub(){
+  const enLaBase=new Map();
+  (cachePersonasRaw||[]).forEach(p=>{
+    const val=(p?.fields?.Acceso||'').trim();
+    if(val) enLaBase.set(normalizarNombre(val),val);
+  });
+  return NIVELES_ACCESO_HUB.map(n=>({
+    ...n,
+    valor:enLaBase.get(normalizarNombre(n.valor))||n.valor,
+  }));
+}
+
+// El nivel de acceso al Hub, en la misma ficha donde se carga el ingreso: es
+// parte de dar de alta a alguien, no un trámite aparte en Airtable.
+//
+// Quien no puede concederlo lo ve igual, deshabilitado: saber qué acceso tiene
+// una persona es útil para cualquiera que mire su ficha, y esconderlo haría
+// creer que el campo no existe.
+function bloqueAccesoHubHtml(actual){
+  // Si la función no estuviera disponible, el campo sale de sola lectura en
+  // vez de romper el formulario entero: ante la duda, no se concede.
+  const puede=typeof puedeConcederAcceso==='function'&&puedeConcederAcceso();
+  const valor=(actual||'').trim();
+  const opciones=opcionesAccesoHub();
+  const conocido=opciones.some(o=>normalizarNombre(o.valor)===normalizarNombre(valor));
+  return `
+<div class="field-group"><label class="field-label">Acceso al Hub</label>
+  <select class="field-input" id="f-per-acceso"${puede?'':' disabled'}>
+    <option value=""${valor?'':' selected'}>Sin definir — no entra al Hub</option>
+    ${opciones.map(o=>`<option value="${o.valor}"${normalizarNombre(o.valor)===normalizarNombre(valor)?' selected':''}>${o.valor} — ${o.detalle}</option>`).join('')}
+    ${valor&&!conocido?`<option value="${valor}" selected>${valor} — cargado en Airtable</option>`:''}
+  </select>
+  <div class="field-hint" style="font-size:11px;color:var(--text3);padding:4px 0 0">${puede
+    ?'Sin un nivel cargado, la persona no entra al Hub.'
+    :'Solo un usuario Full puede cambiarlo.'}</div>
+</div>`;
+}
+
 function buildPersonaCompletaHTML(v={},mostrarEgreso=false,ocultarNivel=false){
   const proyectos=proyectosDelCache(v.Proyecto);
   const opt=(val,cur)=>`<option value="${val}"${val===(cur||'')?' selected':''}>${val}</option>`;
@@ -120,6 +162,7 @@ ${ocultarNivel?'':`<div class="field-group"><label class="field-label">Nivel Loy
 <div class="field-group"><label class="field-label">Fecha de ingreso</label><input class="field-input" id="f-per-ingreso" type="date" value="${v['Fecha de ingreso']||''}"></div>
 <div class="field-group"><label class="field-label">Fecha de cumpleaños</label><input class="field-input" id="f-per-cumple" type="date" value="${v['Fecha de cumpleaños']||''}"></div>
 ${mostrarEgreso?`<div class="field-group"><label class="field-label">Fecha de egreso (último día)</label><input class="field-input" id="f-per-egreso" type="date" value="${v['Fecha de egreso']||''}"></div>`:''}
+${bloqueAccesoHubHtml(v.Acceso)}
 <div class="field-group"><label class="field-label">Comentarios</label><textarea class="field-input" id="f-per-comentarios" placeholder="Notas sobre el ingreso">${v.Comentarios||''}</textarea></div>
 `;
 }
@@ -274,6 +317,9 @@ function leerPersonaCompletaForm(esEdicion){
   setFecha('Fecha de ingreso','f-per-ingreso');
   setFecha('Fecha de cumpleaños','f-per-cumple');
   setFecha('Fecha de egreso','f-per-egreso');
+  // Si no puede concederlo, el campo ni se manda: el servidor rechazaría el
+  // pedido entero y se perdería el resto de la edición.
+  if(typeof puedeConcederAcceso==='function'&&puedeConcederAcceso()) fields.Acceso=v('f-per-acceso')||null;
   return fields;
 }
 // Editar una persona ya creada — se abre desde la tarjeta del Kanban de

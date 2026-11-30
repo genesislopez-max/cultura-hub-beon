@@ -159,6 +159,25 @@ const SECCION_GRUPO={inicio:'principal',engineers:'principal',coreteam:'principa
 // Ambassador Week, Off Sites, Get Together y Asistencia a Actividades), pero
 // siempre solo lo de Engineers — eso lo acota el servidor por grupo, no este
 // mapa (ver api/_lib/roles.js y api/airtable.js). Nada más.
+// Niveles del campo "Acceso" de Personas, que decide quién entra al Hub y qué
+// ve. El servidor los reconoce sin importar mayúsculas ni espacios (ver
+// NIVELES_ACCESO en api/_lib/roles.js); esta lista es la que se ofrece al
+// cargarlos, con una línea que explica qué da cada uno — sin eso hay que
+// acordarse de memoria qué implica "manager".
+//
+// OJO: la etiqueta tiene que coincidir con la opción del Single Select de
+// Airtable. Los pedidos del Hub van con typecast, así que un valor que no
+// matchee no falla: crea una opción nueva al lado de la buena. Por eso, cuando
+// el valor ya existe en la base se usa el de la base (ver opcionesAccesoHub).
+const NIVELES_ACCESO_HUB=[
+  {valor:'Full',      detalle:'todo el Hub, y es el único que concede accesos'},
+  {valor:'HR',        detalle:'Core Team, sin métricas de beneficios'},
+  {valor:'TEM',       detalle:'solo Engineers'},
+  {valor:'Manager',   detalle:'los dos grupos, sin métricas de beneficios'},
+  {valor:'equipo',    detalle:'lectura amplia, sin Ingresos/Egresos'},
+  {valor:'No access', detalle:'no entra al Hub'},
+];
+
 const SECCION_ROLES_PERMITIDOS={
   ingresos:new Set(['full','hr']),
   egresos:new Set(['full','hr']),

@@ -510,3 +510,85 @@ test('api/airtable: si no se puede resolver quién es quién, falla cerrado', as
     assert.equal(body.records.length,0,'sin poder resolver el grupo, no se manda nada');
   }finally{ global.fetch=original; }
 });
+
+// ─── Quién puede conceder acceso al Hub ──────────────────────────────────────
+// El campo "Acceso" de Personas decide quién entra y con qué nivel. HR también
+// escribe en Personas, así que esconder el campo en el formulario no impide
+// nada: el pedido se puede armar a mano desde el navegador. Lo que protege es
+// que el servidor lo rechace.
+
+test('api/airtable: HR no puede cambiar el nivel de acceso de nadie', async()=>{
+  const original=global.fetch;
+  let llamoAAirtable=false;
+  global.fetch=async()=>{ llamoAAirtable=true; return {ok:true,status:200,text:async()=>'{}'}; };
+  try{
+    const res=fakeRes();
+    await handler({headers:{authorization:`Bearer ${TOKEN_HR}`},method:'PATCH',
+      query:{path:'Personas/rec1'},body:{fields:{Acceso:'Full'}}},res);
+    assert.equal(res.statusCode,403);
+    assert.match(res.body.error.message,/solo lo puede cambiar un usuario Full/);
+    assert.equal(llamoAAirtable,false,'no llega a Airtable: se corta antes');
+  }finally{ global.fetch=original; }
+});
+
+test('api/airtable: tampoco al dar de alta a alguien', async()=>{
+  const original=global.fetch;
+  global.fetch=async()=>({ok:true,status:200,text:async()=>'{}'});
+  try{
+    const res=fakeRes();
+    await handler({headers:{authorization:`Bearer ${TOKEN_HR}`},method:'POST',
+      query:{path:'Personas'},body:{records:[{fields:{Nombre:'Nueva',Acceso:'Full'}}]}},res);
+    assert.equal(res.statusCode,403);
+  }finally{ global.fetch=original; }
+});
+
+test('api/airtable: HR sigue pudiendo editar el resto de la ficha', async()=>{
+  // La restricción es del campo, no de la tabla: HR carga personas y eso no
+  // cambia.
+  const original=global.fetch;
+  global.fetch=async()=>({ok:true,status:200,text:async()=>'{"id":"rec1"}'});
+  try{
+    const res=fakeRes();
+    await handler({headers:{authorization:`Bearer ${TOKEN_HR}`},method:'PATCH',
+      query:{path:'Personas/rec1'},body:{fields:{Nombre:'Otro Nombre','Fecha de ingreso':'2026-01-01'}}},res);
+    assert.equal(res.statusCode,200);
+  }finally{ global.fetch=original; }
+});
+
+test('api/airtable: un usuario Full sí puede concederlo', async()=>{
+  const original=global.fetch;
+  global.fetch=async()=>({ok:true,status:200,text:async()=>'{"id":"rec1"}'});
+  try{
+    const res=fakeRes();
+    await handler({headers:{authorization:`Bearer ${TOKEN_FULL}`},method:'PATCH',
+      query:{path:'Personas/rec1'},body:{fields:{Acceso:'TEM'}}},res);
+    assert.equal(res.statusCode,200);
+  }finally{ global.fetch=original; }
+});
+
+test('api/airtable: ni el TEM, ni manager, ni el resto del equipo', async()=>{
+  const original=global.fetch;
+  global.fetch=async()=>({ok:true,status:200,text:async()=>'{}'});
+  try{
+    for(const token of [TOKEN_TEM,TOKEN_MANAGER,TOKEN_EQUIPO_ENG,TOKEN_SIN_ROL]){
+      const res=fakeRes();
+      await handler({headers:{authorization:`Bearer ${token}`},method:'PATCH',
+        query:{path:'Personas/rec1'},body:{fields:{Acceso:'Full'}}},res);
+      assert.equal(res.statusCode,403);
+    }
+  }finally{ global.fetch=original; }
+});
+
+test('api/airtable: intentaEscribirAcceso mira el campo, no el valor', ()=>{
+  const f=handler.intentaEscribirAcceso;
+  // Mandarlo vacío o en null también es cambiarlo: dejaría a alguien afuera.
+  assert.equal(f('Personas',{fields:{Acceso:''}}),true);
+  assert.equal(f('Personas',{fields:{Acceso:null}}),true);
+  assert.equal(f('Personas',{records:[{fields:{Acceso:'Full'}}]}),true);
+  // Sin el campo, nada que restringir
+  assert.equal(f('Personas',{fields:{Nombre:'X'}}),false);
+  assert.equal(f('Personas',{}),false);
+  assert.equal(f('Personas',null),false);
+  // Y es solo de Personas: no hay otro "Acceso" que decida quién entra
+  assert.equal(f('Beneficios',{fields:{Acceso:'Full'}}),false);
+});

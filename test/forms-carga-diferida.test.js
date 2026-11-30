@@ -5,7 +5,9 @@ const vm=require('node:vm');
 const {loadApp}=require('../test-helpers/load-app');
 
 function ctxForms(){
-  return loadApp(['constants.js','state.js','utils.js','personas.js','forms.js']);
+  // auth.js también: el form pregunta por el nivel de acceso de quien lo abre
+  // (puedeConcederAcceso) para decidir si el campo "Acceso al Hub" se edita.
+  return loadApp(['constants.js','state.js','utils.js','auth.js','personas.js','forms.js']);
 }
 function leer(ctx,expr){ return vm.runInContext(expr,ctx); }
 // Los caches se declaran con `let`, así que no son propiedades del sandbox:

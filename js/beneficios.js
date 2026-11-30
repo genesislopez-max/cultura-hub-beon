@@ -1147,6 +1147,61 @@ function textoBeneficiosReabiertos(cantidad){
   return ` — ${cantidad} beneficio${cantidad!==1?'s':''} ${cantidad!==1?'vuelven':'vuelve'} a Activo`;
 }
 
+// ─── Lo que quedó sin cerrar de antes ────────────────────────────────────────
+// El cierre automático corre al registrar un offboarding, así que arregla de
+// acá en adelante. Lo cargado antes sigue figurando Activo en Airtable, y sin
+// una lista habría que abrir la card de cada ex BEONer para encontrarlo.
+//
+// Se arma con el MISMO criterio que usa la automación
+// (asignacionesACerrarPorEgreso), así que la lista es literalmente "lo que el
+// offboarding habría cerrado": si decidiera distinto, la lista cambiaría con
+// ella y no habría dos criterios que mantener en sincronía.
+function fechaFinDeEtapaCerrada(persona){
+  if(!persona) return '';
+  if(yaEgreso(persona)) return persona.fields['Fecha de egreso']||'';
+  // Se fue y volvió: la etapa anterior igual terminó.
+  if(reingresoVigente(persona)) return persona.fields['Fecha de egreso']||'';
+  return '';
+}
+
+// Una entrada por persona: su fecha de salida y qué beneficios le quedaron sin
+// dar de baja. Ordenadas por salida más reciente primero, que es por donde
+// conviene empezar a corregir.
+function beneficiosSinBajaDeExBeoners(personas,asignaciones,catalogo){
+  const gente=personas||cachePersonasRaw||[];
+  const todas=asignaciones||cacheBenefAsignados||[];
+  const porPersona=new Map();
+  todas.forEach(a=>{
+    const clave=normalizarNombre(nombreDePersonaRef(a?.fields?.Persona));
+    if(!clave) return;
+    if(!porPersona.has(clave)) porPersona.set(clave,[]);
+    porPersona.get(clave).push(a);
+  });
+  const filas=[];
+  gente.forEach(p=>{
+    const fin=fechaFinDeEtapaCerrada(p);
+    if(!fin) return;
+    const suyas=porPersona.get(normalizarNombre(p.fields?.Nombre))||[];
+    const pendientes=asignacionesACerrarPorEgreso(suyas,fin);
+    if(!pendientes.length) return;
+    filas.push({
+      nombre:p.fields?.Nombre||'',
+      fin,
+      volvio:reingresoVigente(p),
+      items:pendientes.map(a=>({
+        beneficio:beneficioDeAsignacion(a,catalogo||cacheBeneficiosRaw).nombre||'—',
+        alta:a.fields?.['Fecha activación']||'',
+        monto:Number(a.fields?.Monto||0),
+      })),
+    });
+  });
+  return filas.sort((a,b)=>(b.fin||'').localeCompare(a.fin||''));
+}
+
+function totalBeneficiosSinBaja(filas){
+  return (filas||[]).reduce((s,f)=>s+f.items.length,0);
+}
+
 // Cuántos beneficios DISTINTOS tiene la persona, no cuántas asignaciones.
 // Alguien con 12 cursos de Udemy y las credenciales de O'Reilly recompartidas
 // dos veces tiene 3 beneficios, no 15: son tres cosas que se le cubren, con
@@ -1513,8 +1568,62 @@ function renderAvisoPreIngreso(){
   </div>`;
 }
 
+// Aviso del pendiente, al lado del de fechas anteriores al ingreso.
+function renderAvisoSinBaja(){
+  const cont=document.getElementById('benef-aviso-sin-baja');
+  if(!cont) return;
+  const filas=beneficiosSinBajaDeExBeoners();
+  const total=totalBeneficiosSinBaja(filas);
+  if(!total){ cont.innerHTML=''; return; }
+  cont.innerHTML=`<div style="display:flex;gap:8px;align-items:flex-start;margin:0 0 10px;padding:10px 12px;border-radius:10px;background:var(--chip-amber-bg);color:var(--chip-amber-text);font-size:12px;line-height:1.5">
+    <i class="ti ti-user-off" style="font-size:15px;flex-shrink:0;margin-top:1px"></i>
+    <span><b>${total} beneficio${total!==1?'s':''}</b> de <b>${filas.length} persona${filas.length!==1?'s':''}</b> que ya dejaron BEON
+    siguen figurando Activos en Airtable. En la card ya se ven como Inactivos, pero el registro no lo dice.
+    Desde ahora el offboarding los cierra solo; estos son los de antes.
+    <button onclick="abrirListadoSinBaja()" style="background:none;border:none;padding:0;margin-left:4px;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer">Ver el listado</button></span>
+  </div>`;
+}
+
+function abrirListadoSinBaja(){
+  renderListadoSinBaja();
+  document.getElementById('sinbaja-overlay')?.classList.add('open');
+}
+function cerrarListadoSinBaja(e){
+  if(e&&e.target!==document.getElementById('sinbaja-overlay')) return;
+  document.getElementById('sinbaja-overlay')?.classList.remove('open');
+}
+
+// El listado dice, por persona, qué corregir y CON QUÉ FECHA: sin eso habría
+// que ir a buscar la fecha de salida de cada una a su ficha.
+function renderListadoSinBaja(){
+  const cont=document.getElementById('sinbaja-body');
+  const badge=document.getElementById('sinbaja-badge');
+  if(!cont) return;
+  const filas=beneficiosSinBajaDeExBeoners();
+  const total=totalBeneficiosSinBaja(filas);
+  if(badge) badge.textContent=total
+    ?`${total} beneficio${total!==1?'s':''} en ${filas.length} persona${filas.length!==1?'s':''}`
+    :'Sin pendientes';
+  if(!total){
+    cont.innerHTML=bpEmptyBox('ti-checks','No quedó ninguno sin dar de baja',null);
+    return;
+  }
+  cont.innerHTML=filas.map(f=>`<div style="padding:10px 0;border-bottom:1px solid var(--border)">
+    <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap">
+      <span style="font-weight:600">${escaparHtml(f.nombre)}</span>
+      <span style="font-size:12px;color:var(--text2)">baja el <b>${fmt(f.fin)}</b></span>
+      ${f.volvio?'<span class="badge badge-gray" title="Se fue y volvió: esto es de su etapa anterior">reingresó</span>':''}
+    </div>
+    ${f.items.map(i=>`<div style="font-size:12px;color:var(--text2);margin-top:3px">
+      · ${escaparHtml(i.beneficio)}${i.monto?` — $${i.monto.toLocaleString('es-AR')}`:''}
+      ${i.alta?`<span style="color:var(--text3)">(alta: ${fmt(i.alta)})</span>`:''}
+    </div>`).join('')}
+  </div>`).join('');
+}
+
 function renderBenefPersonas(){
   renderAvisoPreIngreso();
+  renderAvisoSinBaja();
   const q=(document.getElementById('benef-persona-search')?.value||'').toLowerCase();
   // HR solo ve Core Team y el TEM solo Engineers — se fuerza el filtro sin
   // importar lo que diga el selector (que además queda deshabilitado, ver

@@ -132,3 +132,90 @@ test('el motivo de la salida se lee sin el prefijo "Baja:"',()=>{
     {Estado:'Inactivo','Fecha de baja':EGRESO,'Motivo de baja':'Dropped Classes'},'AI Tools','');
   assert.match(otro,/· Baja: Dropped Classes/);
 });
+
+// ── El listado de lo que quedó sin cerrar de antes ──
+// La automación arregla de acá en adelante. Esta lista dice qué corregir a
+// mano, y se arma con el MISMO criterio: si la automación decidiera distinto,
+// la lista cambiaría con ella.
+
+function sembrar(ctx,cache,datos){
+  ctx.__fixture=datos;
+  vm.runInContext(`${cache}=__fixture`,ctx);
+}
+const CAT=[{id:'bAI',fields:{Beneficio:'AI Tools',Valor:20}}];
+const asigDe=(id,persona,fields)=>({id,fields:{Persona:persona,Beneficio:['bAI'],...fields}});
+
+test('lista a quien se fue con beneficios todavía en Activo',()=>{
+  const ctx=ctxOff();
+  const personas=[{id:'p1',fields:{Nombre:'Jhonatan Laguna','Fecha de ingreso':'2023-01-01','Fecha de egreso':'2026-05-15'}}];
+  const filas=ctx.beneficiosSinBajaDeExBeoners(personas,
+    [asigDe('a1','Jhonatan Laguna',{Estado:'Activo','Fecha activación':'2025-06-02'})],CAT);
+  assert.equal(filas.length,1);
+  assert.equal(filas[0].nombre,'Jhonatan Laguna');
+  assert.equal(filas[0].fin,'2026-05-15','la fecha con la que hay que darlo de baja');
+  assert.equal(filas[0].items.length,1);
+  assert.equal(filas[0].items[0].beneficio,'AI Tools');
+});
+
+test('de quien se fue y volvió, solo lo de la etapa anterior',()=>{
+  const ctx=ctxOff();
+  const personas=[{id:'p2',fields:{Nombre:'Oscar Ortiz','Fecha de ingreso':'2022-05-01',
+    'Fecha de egreso':'2025-02-28','Fecha de reingreso':'2025-09-01'}}];
+  const filas=ctx.beneficiosSinBajaDeExBeoners(personas,[
+    asigDe('vieja','Oscar Ortiz',{Estado:'Activo','Fecha activación':'2023-10-18'}),
+    asigDe('nueva','Oscar Ortiz',{Estado:'Activo','Fecha activación':'2025-10-01'}),
+  ],CAT);
+  assert.equal(filas[0].items.length,1);
+  assert.equal(filas[0].items[0].alta,'2023-10-18');
+  assert.equal(filas[0].fin,'2025-02-28');
+  assert.equal(filas[0].volvio,true,'hay que poder explicar por qué la fecha es la vieja');
+});
+
+test('no lista a quien ya tiene la baja cargada',()=>{
+  const ctx=ctxOff();
+  const personas=[{id:'p3',fields:{Nombre:'Ya Corregido','Fecha de ingreso':'2021-01-01','Fecha de egreso':'2024-03-31'}}];
+  const filas=ctx.beneficiosSinBajaDeExBeoners(personas,
+    [asigDe('a1','Ya Corregido',{Estado:'Inactivo','Fecha de baja':'2024-03-31','Motivo de baja':'Salida de BEON'})],CAT);
+  assert.equal(filas.length,0);
+});
+
+test('no lista a quien sigue en BEON',()=>{
+  const ctx=ctxOff();
+  const personas=[{id:'p4',fields:{Nombre:'Sigue Acá','Fecha de ingreso':'2022-01-01'}}];
+  const filas=ctx.beneficiosSinBajaDeExBeoners(personas,
+    [asigDe('a1','Sigue Acá',{Estado:'Activo','Fecha activación':'2023-01-01'})],CAT);
+  assert.equal(filas.length,0);
+});
+
+test('el nombre matchea con acentos y espacios distintos',()=>{
+  const ctx=ctxOff();
+  const personas=[{id:'p5',fields:{Nombre:'Jesús Figueroa','Fecha de ingreso':'2020-01-01','Fecha de egreso':'2025-01-31'}}];
+  const filas=ctx.beneficiosSinBajaDeExBeoners(personas,
+    [asigDe('a1','jesus  figueroa',{Estado:'Activo','Fecha activación':'2022-01-01'})],CAT);
+  assert.equal(filas.length,1,'si no matchea, su pendiente no aparece en ninguna lista');
+});
+
+test('van primero las salidas más recientes',()=>{
+  const ctx=ctxOff();
+  const personas=[
+    {id:'p1',fields:{Nombre:'Vieja','Fecha de ingreso':'2019-01-01','Fecha de egreso':'2022-01-31'}},
+    {id:'p2',fields:{Nombre:'Reciente','Fecha de ingreso':'2019-01-01','Fecha de egreso':'2026-05-15'}},
+  ];
+  const filas=ctx.beneficiosSinBajaDeExBeoners(personas,[
+    asigDe('a1','Vieja',{Estado:'Activo','Fecha activación':'2020-01-01'}),
+    asigDe('a2','Reciente',{Estado:'Activo','Fecha activación':'2020-01-01'}),
+  ],CAT);
+  assert.equal(filas.map(f=>f.nombre).join('|'),'Reciente|Vieja');
+});
+
+test('el total cuenta beneficios, no personas',()=>{
+  const ctx=ctxOff();
+  const personas=[{id:'p1',fields:{Nombre:'Con Varios','Fecha de ingreso':'2021-01-01','Fecha de egreso':'2026-05-15'}}];
+  const filas=ctx.beneficiosSinBajaDeExBeoners(personas,[
+    asigDe('a1','Con Varios',{Estado:'Activo','Fecha activación':'2022-01-01'}),
+    asigDe('a2','Con Varios',{Estado:'Activo','Fecha activación':'2023-01-01'}),
+  ],CAT);
+  assert.equal(filas.length,1);
+  assert.equal(ctx.totalBeneficiosSinBaja(filas),2);
+  assert.equal(ctx.totalBeneficiosSinBaja([]),0);
+});

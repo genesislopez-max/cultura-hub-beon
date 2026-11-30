@@ -1142,6 +1142,7 @@
               </div>
             </div>
             <div id="benef-aviso-pre-ingreso"></div>
+            <div id="benef-aviso-sin-baja"></div>
             <div class="table-scroll">
             <table class="data-table">
               <thead><tr><th>Persona</th><th>Grupo</th><th>Nivel Loyalty</th><th>Beneficios activos</th><th>Presupuesto usado / Tope</th><th></th></tr></thead>
@@ -2129,6 +2130,25 @@
   </div>
 </div>
 <!-- LOYALTY — CAMBIOS DE NIVEL (card de Inicio, ver js/loyalty-historial.js) -->
+<div class="confirm-overlay" id="sinbaja-overlay" onclick="cerrarListadoSinBaja(event)">
+  <div class="meet-modal" onclick="event.stopPropagation()">
+    <div class="meet-header">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
+        <div>
+          <div class="meet-title">Beneficios sin dar de baja</div>
+          <div style="font-size:12px;color:var(--text2);margin-top:3px;" id="sinbaja-badge">—</div>
+        </div>
+        <button onclick="cerrarListadoSinBaja()" style="background:none;border:none;cursor:pointer;color:var(--text2);font-size:22px;line-height:1;padding:2px;flex-shrink:0;"><i class="ti ti-x"></i></button>
+      </div>
+      <div style="margin-top:10px;font-size:12px;color:var(--text2);line-height:1.5">
+        De gente que ya dejó BEON. En cada una, poné <b>Estado: Inactivo</b>, la <b>Fecha de baja</b> que figura acá
+        y el motivo <b>Salida de BEON</b>. Los beneficios que ya tienen su baja cargada no aparecen en esta lista.
+      </div>
+    </div>
+    <div class="meet-body" id="sinbaja-body"></div>
+  </div>
+</div>
+
 <div class="confirm-overlay" id="loyalty-overlay" onclick="cerrarHistorialLoyalty(event)">
   <div class="meet-modal" onclick="event.stopPropagation()">
     <div class="meet-header">

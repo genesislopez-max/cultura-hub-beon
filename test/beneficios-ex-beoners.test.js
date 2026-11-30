@@ -151,21 +151,36 @@ test('un beneficio anual conserva "Activo desde"', ()=>{
 test('un anual sin baja se cierra con la salida de BEON', ()=>{
   const ctx=ctxBenef();
   const t=ctx.periodoBenefAsignado({Estado:'Activo','Fecha activación':'2023-01-05'},'Terapia','2025-06-30');
-  assert.match(t,/hasta su salida/);
+  // Mismo texto que cualquier beneficio terminado, diciendo por qué terminó.
+  assert.match(t,/^Inactivo desde 30 de jun de 2025 · Salida de BEON/);
   assert.doesNotMatch(t,/Activo desde/);
+  assert.match(t,/alta: 05 de ene de 2023/);
 });
 
 test('sin fecha de inicio igual se dice hasta cuándo llegó', ()=>{
   const ctx=ctxBenef();
   const t=ctx.periodoBenefAsignado({Estado:'Activo'},'Terapia','2025-06-30');
-  assert.match(t,/^Hasta su salida /);
+  assert.equal(t,'Inactivo desde 30 de jun de 2025 · Salida de BEON');
 });
 
 test('una baja cargada de verdad manda sobre la salida', ()=>{
   const ctx=ctxBenef();
   const t=ctx.periodoBenefAsignado({Estado:'Inactivo','Fecha activación':'2023-01-05','Fecha de baja':'2024-02-01'},'Terapia','2025-06-30');
-  assert.match(t,/Baja: /);
-  assert.doesNotMatch(t,/hasta su salida/);
+  assert.match(t,/^Inactivo desde 01 de feb de 2024/);
+  assert.doesNotMatch(t,/Salida de BEON/);
+  // La baja es anterior a la salida, así que no hay nada que señalar.
+  assert.doesNotMatch(t,/posterior a su salida/);
+});
+
+test('una baja posterior a la salida se señala en vez de corregirse sola', ()=>{
+  const ctx=ctxBenef();
+  // El caso reportado: la baja quedó cargada un mes después de que la persona
+  // se fuera. El beneficio no pudo seguir corriendo, pero la fecha se muestra
+  // tal como está cargada — corregirla en silencio escondería el error.
+  const t=ctx.periodoBenefAsignado(
+    {Estado:'Inactivo','Fecha activación':'2024-01-15','Fecha de baja':'2026-10-15'},'Terapia','2026-09-17');
+  assert.match(t,/^Inactivo desde 15 de oct de 2026/);
+  assert.match(t,/posterior a su salida \(17 de sept de 2026\)/);
 });
 
 test('los puntuales no cambian: la fecha del hecho es la misma se haya ido o no', ()=>{
@@ -179,7 +194,9 @@ test('los puntuales no cambian: la fecha del hecho es la misma se haya ido o no'
 test('badgeEstadoBenefHistorico: verde "Activo" solo para quien sigue en BEON', ()=>{
   const ctx=ctxBenef();
   assert.match(ctx.badgeEstadoBenefHistorico('Activo',''),/badge-green">Activo</);
-  assert.match(ctx.badgeEstadoBenefHistorico('Activo','2025-06-30'),/badge-gray.*>Cerrado</);
+  // "Inactivo" y no un estado inventado: es el mismo estado que tiene un
+  // beneficio al que le cargaron la baja a mano.
+  assert.match(ctx.badgeEstadoBenefHistorico('Activo','2025-06-30'),/badge-gray.*>Inactivo</);
   // Un estado ya cerrado en Airtable se respeta tal cual: el dato real gana.
   assert.match(ctx.badgeEstadoBenefHistorico('Inactivo','2025-06-30'),/badge-gray">Inactivo</);
   assert.match(ctx.badgeEstadoBenefHistorico('En pausa','2025-06-30'),/badge-amber">En pausa</);

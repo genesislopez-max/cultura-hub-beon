@@ -64,6 +64,15 @@ function finEtapaPreviaDe(nombre){
   return p&&reingresoVigente(p)?(p.fields['Fecha de egreso']||''):'';
 }
 
+// Cuándo terminó la etapa en BEON a la que pertenece ESTA asignación, o ''
+// si sigue corriendo. Si la persona se fue y no volvió, todo cerró con su
+// salida; si volvió, solo lo activado hasta el egreso anterior.
+function finEtapaDeFila(fields,finEnBeon,finEtapaPrevia){
+  if(finEnBeon) return finEnBeon;
+  const act=fields?.['Fecha activación']||'';
+  return finEtapaPrevia&&act&&act<=finEtapaPrevia?finEtapaPrevia:'';
+}
+
 // Chip "Ex BEONer · hasta <fecha>" del encabezado de la card.
 function pillExBeonerHtml(nombre){
   const hasta=finEnBeonDe(nombre);
@@ -181,7 +190,7 @@ async function verBenefPersona(nombre, grupo, nivel){
   // Para quien se fue y volvió, el cierre no es de toda la card: se decide
   // asignación por asignación según de qué etapa venga.
   const finEtapaPrevia=finEtapaPreviaDe(nombre);
-  const finDeFila=f=>finEnBeon||(finEtapaPrevia&&(f['Fecha activación']||'')&&(f['Fecha activación']||'')<=finEtapaPrevia?finEtapaPrevia:'');
+  const finDeFila=f=>finEtapaDeFila(f,finEnBeon,finEtapaPrevia);
   const preIngresoDeFila=f=>ingresoPosteriorAAsignacion(f);
   // Las certificaciones no van en esta lista: tienen su propia sección más
   // abajo, con su tope y su detalle. Mostrarlas en los dos lados repetía el
@@ -268,7 +277,7 @@ async function verBenefPersona(nombre, grupo, nivel){
         <div class="bp-detalle-row-icon" style="background:${cat.tinte};color:${cat.accent}"><i class="ti ${cat.icon}"></i></div>
         <div class="bp-detalle-row-mid">
           <div class="bp-detalle-row-title">${titulo}${valor?`<span class="bp-detalle-row-amount">${valor}</span>`:''}</div>
-          <div class="bp-detalle-row-sub">${fechaLabel}${motivoBaja?` · "${motivoBaja}"`:''}${asistencia?` · <span title="Asistencia registrada">📊 ${asistencia}</span>`:''}</div>
+          <div class="bp-detalle-row-sub">${fechaLabel}${asistencia?` · <span title="Asistencia registrada">📊 ${asistencia}</span>`:''}</div>
           ${usaCurso||curso?`<div class="bp-detalle-row-coment" id="curso-linea-${r.id}"${curso?'':' style="color:var(--text3)"'}>${contenidoCursoLinea(r.id,curso)}</div>`:''}
           ${comentario?`<div class="bp-detalle-row-coment"><i class="ti ti-message-2"></i><span>${comentario}</span></div>`:''}
           ${link}
@@ -593,9 +602,13 @@ function linkCertHtml(url){
   return ` · <a href="${escaparHtml(url)}" target="_blank" rel="noopener noreferrer" style="color:var(--blue)">Ver curso →</a>`;
 }
 
+// Un beneficio que terminó con la salida de la persona dice "Inactivo", igual
+// que uno al que le cargaron la baja a mano. Antes decía "Cerrado", un estado
+// que no existe en Airtable y que hacía ver como dos cosas distintas lo que es
+// la misma: el beneficio ya no corre.
 function badgeEstadoBenefHistorico(estado,finEnBeon){
   if(finEnBeon&&(estado||'Activo')==='Activo'){
-    return '<span class="badge badge-gray" title="Terminó cuando la persona dejó BEON">Cerrado</span>';
+    return '<span class="badge badge-gray" title="Terminó cuando la persona dejó BEON. El registro todavía figura Activo en Airtable.">Inactivo</span>';
   }
   return badgeEstadoBenef(estado);
 }
@@ -617,6 +630,47 @@ function badgeEstadoBenefHistorico(estado,finEnBeon){
 // quedó en "Activo" porque nadie le cargó la baja no sigue corriendo si la
 // persona se fue en 2024. Los beneficios puntuales no lo necesitan: la fecha
 // del hecho no cambia.
+// Un beneficio que terminó se leía de tres formas distintas según cómo se
+// hubiera cargado la baja: "De X hasta su salida (Y)" con badge "Cerrado" si
+// el registro seguía en Activo y la persona se había ido, "Usado desde X ·
+// Baja: Y" si tenía la baja cargada, y "Solicitado el X · Baja: Y" si era un
+// beneficio puntual. Tres formas de decir lo mismo.
+//
+// Ahora es una sola: cuándo terminó y por qué.
+//   Inactivo desde 15 de may de 2026 · Salida de BEON
+//   Inactivo desde 11 de dic de 2021 · Baja: Dropped Classes
+// La fecha de alta no se pierde: va al final, en gris.
+function textoBenefTerminado(fechaFin,motivo,fechaAlta,aviso){
+  const partes=[fechaFin?`Inactivo desde ${fmt(fechaFin)}`:'Inactivo · sin fecha de baja'];
+  if(motivo) partes.push(motivo);
+  // El aviso va pegado a la fecha que cuestiona, antes del dato de alta.
+  const base=partes.join(' · ')+(aviso||'');
+  return fechaAlta?`${base} <span style="color:var(--text3)">(alta: ${fmt(fechaAlta)})</span>`:base;
+}
+
+// Cuándo y por qué terminó un beneficio, o null si sigue corriendo.
+//
+// finEtapa es la fecha en que terminó la etapa de la persona en BEON a la que
+// pertenece el beneficio (vacía si sigue en el equipo). Cuando alguien se va,
+// sus beneficios terminan con ella aunque nadie haya entrado a Airtable a
+// darlos de baja uno por uno.
+function finDeBenefAsignado(fields,finEtapa){
+  const estado=fields.Estado||'Activo';
+  const fechaBaja=fields['Fecha de baja'];
+  const motivoBaja=(fields['Motivo de baja']||'').trim();
+  if(estado==='Activo'){
+    // El registro quedó en Activo pero la persona ya no está: terminó con ella.
+    return finEtapa?{fecha:finEtapa,motivo:'Salida de BEON'}:null;
+  }
+  if(estado==='En pausa') return null;   // no terminó: está pausado
+  return {fecha:fechaBaja||'',motivo:motivoBaja?`Baja: ${motivoBaja}`:'',
+    // Una baja posterior a la salida no puede ser: el beneficio no siguió
+    // corriendo después de que la persona se fuera. Se muestra la fecha
+    // cargada —no se la corrige sola— con el aviso al lado, que es lo que
+    // hace falta para ir a arreglarla.
+    posteriorASalida:!!(finEtapa&&fechaBaja&&fechaBaja>finEtapa)?finEtapa:''};
+}
+
 function periodoBenefAsignado(fields,nombreBeneficio,finEnBeon){
   const estado=fields.Estado||'Activo';
   const fechaAct=fields['Fecha activación'];
@@ -630,28 +684,26 @@ function periodoBenefAsignado(fields,nombreBeneficio,finEnBeon){
     :esBeneficioCertifications(nombreBeneficio)?'Solicitado el'
     :esBeneficioCredenciales(nombreBeneficio)?'Credenciales compartidas el'
     :esBeneficioOneTime(nombreBeneficio)?'Usado el':'';
-  if(etiquetaPuntual){
-    if(!fechaAct) return 'Sin fecha registrada';
-    const base=`${etiquetaPuntual} ${fmt(fechaAct)}`;
-    // Estos sí se pueden cerrar (un acceso que se dio de baja), y ahí la fecha
-    // de baja agrega información.
-    return estado!=='Activo'&&fechaBaja?`${base} · Baja: ${fmt(fechaBaja)}`:base;
+
+  // Un beneficio puntual NO termina porque la persona se vaya: el curso se
+  // compró, las credenciales se compartieron, la compra se hizo. Ese hecho ya
+  // ocurrió y su fecha no cambia. Solo se lee como terminado si tiene una baja
+  // cargada de verdad (un acceso que se dio de baja, un curso que se canceló).
+  const fin=finDeBenefAsignado(fields,etiquetaPuntual?'':finEnBeon);
+  if(fin){
+    const aviso=fin.posteriorASalida
+      ? ` <span style="color:var(--chip-amber-text)" title="La persona dejó BEON antes de esa fecha: el beneficio no pudo seguir corriendo">⚠ posterior a su salida (${fmt(fin.posteriorASalida)})</span>`
+      : '';
+    return textoBenefTerminado(fin.fecha,fin.motivo,fechaAct,aviso);
   }
-  if(estado==='Activo'){
-    // Si la persona ya no está, el período se cerró con su salida aunque el
-    // registro nunca se haya dado de baja.
-    if(finEnBeon){
-      return fechaAct
-        ?`De ${fmt(fechaAct)} hasta su salida (${fmt(finEnBeon)})`
-        :`Hasta su salida (${fmt(finEnBeon)})`;
-    }
-    return fechaAct?`Activo desde ${fmt(fechaAct)}`:'Sin fecha registrada';
+
+  if(etiquetaPuntual){
+    return fechaAct?`${etiquetaPuntual} ${fmt(fechaAct)}`:'Sin fecha registrada';
   }
   if(estado==='En pausa'){
     return fechaAct?`En pausa · empezó el ${fmt(fechaAct)}`:'En pausa · sin fecha de inicio';
   }
-  const partes=[fechaAct?`Usado desde ${fmt(fechaAct)}`:'',fechaBaja?`Baja: ${fmt(fechaBaja)}`:''].filter(Boolean);
-  return partes.length?partes.join(' · '):'Sin fecha registrada';
+  return fechaAct?`Activo desde ${fmt(fechaAct)}`:'Sin fecha registrada';
 }
 
 // Encabezado del desplegable de un beneficio con varias asignaciones.
@@ -959,9 +1011,22 @@ ${esCertif?`
 }
 
 function eliminarBenefAsignado(id,nombreBeneficio,nombre,grupo,nivel){
+  // Cuando alguien deja BEON sus beneficios NO se borran: quedan inactivos con
+  // su fecha de salida, y eso es el historial de lo que se le cubrió. Borrar
+  // uno lo hace desaparecer sin dejar rastro, y ya pasó: un AI Tools que había
+  // que marcar inactivo terminó eliminado y no quedó forma de saber que había
+  // existido.
+  //
+  // El cartel no lo impide —a veces hay que borrar un registro cargado por
+  // error, que es para lo que está— pero dice qué se está por perder.
+  const rec=spBenefAsigActual.find(r=>r.id===id);
+  const fin=rec?finEtapaDeFila(rec.fields,finEnBeonDe(nombre),finEtapaPreviaDe(nombre)):'';
+  const msg=fin
+    ? `${nombre} dejó BEON el ${fmt(fin)}, así que este beneficio ya figura como Inactivo desde esa fecha. Eliminarlo borra el historial de lo que se le cubrió, y no se puede deshacer.`
+    : 'Esta acción no se puede deshacer.';
   showConfirm(
     `¿Eliminar "${nombreBeneficio}" de ${nombre}?`,
-    'Esta acción no se puede deshacer.',
+    msg,
     async()=>{
       await atDelete('Beneficios Asignados',id).catch(()=>{});
       toast('Beneficio eliminado ✓');

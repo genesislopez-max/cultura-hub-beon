@@ -96,15 +96,15 @@ const TABLAS={
   const oscarVieja=fila(r.oscar,/18 de oct de 2023/);
   if(!oscarVieja) fallas.push('no figura el registro viejo de Oscar');
   if(/Activo desde/.test(oscarVieja)) fallas.push('el beneficio de la etapa anterior figura "Activo desde": '+oscarVieja);
-  if(!/hasta su salida \(28 de feb de 2025\)/.test(oscarVieja)) fallas.push('no dice que cerró cuando se fue: '+oscarVieja);
-  if(!/Cerrado/.test(oscarVieja)) fallas.push('el badge no dice Cerrado: '+oscarVieja);
+  if(!/Inactivo desde 28 de feb de 2025 · Salida de BEON/.test(oscarVieja)) fallas.push('no dice cuándo terminó ni por qué: '+oscarVieja);
+  if(!/Inactivo$/.test(oscarVieja)) fallas.push('el badge no dice Inactivo: '+oscarVieja);
   if(!/^0 /.test(r.oscar.badge)) fallas.push('cuenta como activos beneficios de la etapa anterior: '+r.oscar.badge);
   if(!/\$0/.test(r.oscar.presupuesto)) fallas.push('le suma presupuesto por un beneficio que ya no tiene: '+r.oscar.presupuesto);
   if(!/Reingres/.test(r.oscar.pills)) fallas.push('la card no dice que volvió: '+r.oscar.pills);
 
   // Henry: lo viejo cierra, los $100 del Partner siguen corriendo
   const henryVieja=fila(r.henry,/15 de ene de 2024/),henryNueva=fila(r.henry,/05 de oct de 2026/);
-  if(!/hasta su salida \(17 de sept de 2026\)/.test(henryVieja)) fallas.push('los $20 viejos de Henry no cierran en su fecha fin: '+henryVieja);
+  if(!/Inactivo desde 17 de sept de 2026 · Salida de BEON/.test(henryVieja)) fallas.push('los $20 viejos de Henry no cierran en su fecha fin: '+henryVieja);
   if(!/Activo desde/.test(henryNueva)||!/\$100/.test(henryNueva)) fallas.push('los $100 del Partner tendrían que seguir activos: '+henryNueva);
   if(!/^1 /.test(r.henry.badge)) fallas.push('cuenta mal los beneficios vigentes de Henry: '+r.henry.badge);
   if(!/\$1\.200/.test(r.henry.presupuesto)) fallas.push('el presupuesto suma las dos etapas: '+r.henry.presupuesto);

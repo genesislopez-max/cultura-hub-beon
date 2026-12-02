@@ -121,3 +121,22 @@ test('la marca dice que es historial, no que haya que borrarlo',()=>{
   assert.match(chip,/etapa anterior/);
   assert.match(chip,/no cuenta para lo de hoy/);
 });
+
+// ── Nada se pierde ──
+// Un contador que dice "0 viajes" con un viaje listado abajo se lee como si se
+// hubiera borrado algo. El número tiene que explicar a dónde fue el resto.
+
+test('el contador dice cuántos quedaron en la etapa anterior',()=>{
+  const ctx=ctxEv();
+  assert.equal(ctx.conteoConEtapaAnterior(0,1,'viaje','viajes'),'0 viajes · 1 de su etapa anterior');
+  assert.equal(ctx.conteoConEtapaAnterior(2,3,'asistencia','asistencias'),'2 asistencias · 3 de su etapa anterior');
+  assert.equal(ctx.conteoConEtapaAnterior(1,1,'viaje','viajes'),'1 viaje · 1 de su etapa anterior');
+});
+
+test('sin etapa anterior, el contador queda como siempre',()=>{
+  const ctx=ctxEv();
+  // A quien nunca se fue no se le agrega ruido.
+  assert.equal(ctx.conteoConEtapaAnterior(3,0,'viaje','viajes'),'3 viajes');
+  assert.equal(ctx.conteoConEtapaAnterior(1,0,'viaje','viajes'),'1 viaje');
+  assert.equal(ctx.conteoConEtapaAnterior(0,0,'viaje','viajes'),'0 viajes');
+});

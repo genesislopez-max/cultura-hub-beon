@@ -104,6 +104,14 @@ function awDeEtapaAnterior(edicion,fechaReingreso){
   return !!(anioVuelta&&anioEd&&anioEd<anioVuelta);
 }
 
+// Texto del contador de una sección cuando hay registros de una etapa
+// anterior. Decir "0 viajes" con un viaje listado abajo se lee como si se
+// hubiera perdido algo: el número tiene que explicar a dónde fue el resto.
+function conteoConEtapaAnterior(deHoy,previos,singular,plural){
+  const base=`${deHoy} ${deHoy===1?singular:plural}`;
+  return previos?`${base} · ${previos} de su etapa anterior`:base;
+}
+
 // Marca para las filas de una etapa anterior. No se esconden: la persona
 // estuvo y fue, y borrarlo de la vista sería perder su historia.
 function chipEtapaAnterior(){
@@ -437,7 +445,7 @@ async function verBenefPersona(nombre, grupo, nivel){
     <div class="bp-detalle-section-left">
       <div class="bp-detalle-section-icon" style="background:var(--tinte-amber-icon);color:var(--amber)"><i class="ti ti-star"></i></div>
       <span class="bp-detalle-section-title">Ambassador Week</span>
-      <span class="bp-detalle-section-badge" style="background:var(--tinte-amber-icon);color:var(--amber)">${awVeces} asistencia${awVeces!==1?'s':''}</span>
+      <span class="bp-detalle-section-badge" style="background:var(--tinte-amber-icon);color:var(--amber)">${conteoConEtapaAnterior(awVeces,awRecs.length-awVeces,'asistencia','asistencias')}</span>
     </div>
   </div>
   <div class="bp-detalle-section-note">${awCobertura}</div>`;
@@ -462,7 +470,7 @@ async function verBenefPersona(nombre, grupo, nivel){
     <div class="bp-detalle-section-left">
       <div class="bp-detalle-section-icon" style="background:var(--tinte-eng);color:var(--blue)"><i class="ti ti-plane"></i></div>
       <span class="bp-detalle-section-title">Off Sites</span>
-      <span class="bp-detalle-section-badge" style="background:var(--tinte-eng);color:var(--blue)">${osRecs.filter(r=>!osPrevia(r)).length} viaje${osRecs.filter(r=>!osPrevia(r)).length!==1?'s':''}</span>
+      <span class="bp-detalle-section-badge" style="background:var(--tinte-eng);color:var(--blue)">${conteoConEtapaAnterior(osRecs.filter(r=>!osPrevia(r)).length,osRecs.filter(osPrevia).length,'viaje','viajes')}</span>
     </div>
   </div>`;
   if(osRecs.length){
@@ -486,7 +494,7 @@ async function verBenefPersona(nombre, grupo, nivel){
     <div class="bp-detalle-section-left">
       <div class="bp-detalle-section-icon" style="background:var(--tinte-pink);color:var(--text-pink-accent)"><i class="ti ti-users"></i></div>
       <span class="bp-detalle-section-title">Get Togethers</span>
-      <span class="bp-detalle-section-badge" style="background:var(--tinte-pink);color:var(--text-pink-accent)">${gtRecs.filter(r=>!gtPrevia(r)).length}</span>
+      <span class="bp-detalle-section-badge" style="background:var(--tinte-pink);color:var(--text-pink-accent)">${conteoConEtapaAnterior(gtRecs.filter(r=>!gtPrevia(r)).length,gtRecs.filter(gtPrevia).length,'encuentro','encuentros')}</span>
     </div>
   </div>`;
   if(gtRecs.length){

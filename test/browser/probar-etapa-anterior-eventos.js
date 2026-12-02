@@ -76,6 +76,7 @@ const TABLAS={Personas:PERSONAS,Beneficios:BENEFICIOS,'Beneficios Asignados':ASI
         t:limpio(el.querySelector('.bp-detalle-row-title')),
         s:limpio(el.querySelector('.bp-detalle-row-sub')),
         b:limpio(el.querySelector('.badge'))})),
+      cabezales:[...document.querySelectorAll('#bpd-body .bp-detalle-section-head')].map(limpio),
       offsites:seccion('Off Sites'),
       gt:seccion('Get Together'),
       aw:seccion('Ambassador Week'),
@@ -86,6 +87,8 @@ const TABLAS={Personas:PERSONAS,Beneficios:BENEFICIOS,'Beneficios Asignados':ASI
   console.log('Stats :',r.stats);
   console.log('\nBeneficios:');
   r.benef.forEach(f=>console.log(`   ${f.t}\n     ${f.s}  [${f.b}]`));
+  console.log('\nContadores de cada sección:');
+  r.cabezales.forEach(c=>console.log('   ',c));
   console.log('\nOff Sites:'); r.offsites.forEach(l=>console.log('   ',l));
   console.log('Get Together:'); r.gt.forEach(l=>console.log('   ',l));
   console.log('Ambassador Week:'); r.aw.forEach(l=>console.log('   ',l));
@@ -114,6 +117,11 @@ const TABLAS={Personas:PERSONAS,Beneficios:BENEFICIOS,'Beneficios Asignados':ASI
   // El de Core Team sigue cerrado como ya estaba
   const viejoBenef=r.benef.find(f=>/Core/.test(f.t));
   if(!viejoBenef||viejoBenef.b!=='Inactivo') fallas.push('el beneficio de Core Team no figura Inactivo');
+
+  // Nada se pierde: el contador explica a dónde fue el resto
+  const cab=r.cabezales.join(' ⏎ ');
+  if(!/0 viajes · 1 de su etapa anterior/.test(cab)) fallas.push('el contador de viajes no dice dónde quedó el viejo: '+cab);
+  if(!/de su etapa anterior/.test(cab.match(/Ambassador Week[^⏎]*/)?.[0]||'')) fallas.push('el de AW tampoco: '+cab);
 
   console.log(fallas.length?'\n❌ '+fallas.join('\n❌ '):'\n✅ Lo de la etapa anterior se ve, queda marcado, y no descuenta nada de hoy');
   process.exit(fallas.length?1:0);

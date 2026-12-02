@@ -73,6 +73,51 @@ function finEtapaDeFila(fields,finEnBeon,finEtapaPrevia){
   return finEtapaPrevia&&act&&act<=finEtapaPrevia?finEtapaPrevia:'';
 }
 
+// ─── Lo que pasó en una etapa anterior en BEON ───────────────────────────────
+// Quien se fue y volvió arranca de cero: lo de su etapa anterior es historial,
+// no cuenta para lo de hoy. Con los beneficios ya pasaba; con los eventos no,
+// y ahí tenía consecuencia real — una asistencia a Ambassador Week de hace
+// tres años le consumía la cobertura de vuelo que le corresponde ahora.
+function reingresoDe(nombre){
+  const p=personaPorNombre(nombre);
+  return p&&reingresoVigente(p)?(p.fields['Fecha de reingreso']||''):'';
+}
+
+// Para lo que tiene fecha de verdad: Off Sites, Get Together, actividades.
+function esDeEtapaAnterior(fecha,finEtapaPrevia){
+  return !!(finEtapaPrevia&&fecha&&fecha<=finEtapaPrevia);
+}
+
+// Ambassador Week no guarda fecha: guarda una "Edición AW" de texto libre
+// ("diciembre 2021", "2023"). Lo único fechable ahí es el año.
+function anioDeEdicionAW(edicion){
+  const m=String(edicion||'').match(/\b(19|20)\d{2}\b/);
+  return m?Number(m[0]):0;
+}
+// Se compara contra el AÑO DEL REINGRESO y no contra el del egreso: una
+// edición de un año anterior al que volvió pasó seguro antes de volver. Si
+// cayeran en el mismo año no se puede saber de qué lado quedó, y ahí se deja
+// como está —contando para hoy—, que es lo que venía haciendo.
+function awDeEtapaAnterior(edicion,fechaReingreso){
+  const anioVuelta=Number(String(fechaReingreso||'').slice(0,4));
+  const anioEd=anioDeEdicionAW(edicion);
+  return !!(anioVuelta&&anioEd&&anioEd<anioVuelta);
+}
+
+// Texto del contador de una sección cuando hay registros de una etapa
+// anterior. Decir "0 viajes" con un viaje listado abajo se lee como si se
+// hubiera perdido algo: el número tiene que explicar a dónde fue el resto.
+function conteoConEtapaAnterior(deHoy,previos,singular,plural){
+  const base=`${deHoy} ${deHoy===1?singular:plural}`;
+  return previos?`${base} · ${previos} de su etapa anterior`:base;
+}
+
+// Marca para las filas de una etapa anterior. No se esconden: la persona
+// estuvo y fue, y borrarlo de la vista sería perder su historia.
+function chipEtapaAnterior(){
+  return ' <span class="badge badge-gray" title="De su etapa anterior en BEON: no cuenta para lo de hoy">etapa anterior</span>';
+}
+
 // Chip "Ex BEONer · hasta <fecha>" del encabezado de la card.
 function pillExBeonerHtml(nombre){
   const hasta=finEnBeonDe(nombre);
@@ -176,8 +221,16 @@ async function verBenefPersona(nombre, grupo, nivel){
   const capPct=topeCap>0?Math.min(100,Math.round((totalCap/topeCap)*100)):0;
   const capBarColor=capPct>=90?'var(--critical)':capPct>=70?'var(--warning)':'var(--blue)';
 
+  // Quien se fue y volvió arranca de cero: lo de la etapa anterior se sigue
+  // viendo, pero no cuenta para la cobertura ni para los números de hoy.
+  const finEtapaPreviaCard=finEtapaPreviaDe(nombre);
+  const reingresoCard=reingresoDe(nombre);
+  const awPrevia=r=>awDeEtapaAnterior(getEdicionAW(r.fields),reingresoCard);
+  const osPrevia=r=>esDeEtapaAnterior(r.fields?.['Fecha inicio'],finEtapaPreviaCard);
+  const gtPrevia=r=>esDeEtapaAnterior(r.fields?.Fecha,finEtapaPreviaCard);
+
   // AW — cuántas veces fue y cobertura
-  const awVeces=awRecs.length;
+  const awVeces=awRecs.filter(r=>!awPrevia(r)).length;
   const awRegla=AW_RULES[nivel]||AW_RULES.Spark;
   let awCobertura='';
   if(nivel==='Storm') awCobertura='Ilimitadas · 50% vuelo + 100% alojamiento';
@@ -216,7 +269,7 @@ async function verBenefPersona(nombre, grupo, nivel){
   document.getElementById('bpd-stats').innerHTML=`
     <div class="bp-detalle-stat"${detalleUsos}><div class="bp-detalle-stat-val">${benefCount}</div><div class="bp-detalle-stat-label">${benefLabel}</div></div>
     <div class="bp-detalle-stat"><div class="bp-detalle-stat-val">$${usadoBenef.toLocaleString('es-AR')}</div><div class="bp-detalle-stat-label">Presupuesto</div></div>
-    <div class="bp-detalle-stat"><div class="bp-detalle-stat-val">${osRecs.length}</div><div class="bp-detalle-stat-label">Viajes</div></div>`;
+    <div class="bp-detalle-stat"><div class="bp-detalle-stat-val">${osRecs.filter(r=>!osPrevia(r)).length}</div><div class="bp-detalle-stat-label">Viajes</div></div>`;
 
   let html='';
 
@@ -392,7 +445,7 @@ async function verBenefPersona(nombre, grupo, nivel){
     <div class="bp-detalle-section-left">
       <div class="bp-detalle-section-icon" style="background:var(--tinte-amber-icon);color:var(--amber)"><i class="ti ti-star"></i></div>
       <span class="bp-detalle-section-title">Ambassador Week</span>
-      <span class="bp-detalle-section-badge" style="background:var(--tinte-amber-icon);color:var(--amber)">${awVeces} asistencia${awVeces!==1?'s':''}</span>
+      <span class="bp-detalle-section-badge" style="background:var(--tinte-amber-icon);color:var(--amber)">${conteoConEtapaAnterior(awVeces,awRecs.length-awVeces,'asistencia','asistencias')}</span>
     </div>
   </div>
   <div class="bp-detalle-section-note">${awCobertura}</div>`;
@@ -404,7 +457,7 @@ async function verBenefPersona(nombre, grupo, nivel){
       const pct=pctRaw2!=null?(pctRaw2<=1?Math.round(pctRaw2*100):Number(pctRaw2)):null;
       return`<div class="bp-detalle-row">
         <div class="bp-detalle-row-icon" style="background:var(--tinte-amber-icon);color:var(--amber)"><i class="ti ti-star"></i></div>
-        <div class="bp-detalle-row-mid"><div class="bp-detalle-row-title">${edicion}</div></div>
+        <div class="bp-detalle-row-mid"><div class="bp-detalle-row-title">${edicion}${awPrevia(r)?chipEtapaAnterior():''}</div></div>
         <div class="bp-detalle-row-meta" style="font-weight:600;color:${pct===50?'var(--blue)':pct===100?'var(--green)':'var(--text2)'}">${pct!=null?pct+'% vuelo':'—'}</div>
       </div>`;
     }).join('')}</div>`;
@@ -417,7 +470,7 @@ async function verBenefPersona(nombre, grupo, nivel){
     <div class="bp-detalle-section-left">
       <div class="bp-detalle-section-icon" style="background:var(--tinte-eng);color:var(--blue)"><i class="ti ti-plane"></i></div>
       <span class="bp-detalle-section-title">Off Sites</span>
-      <span class="bp-detalle-section-badge" style="background:var(--tinte-eng);color:var(--blue)">${osRecs.length} viaje${osRecs.length!==1?'s':''}</span>
+      <span class="bp-detalle-section-badge" style="background:var(--tinte-eng);color:var(--blue)">${conteoConEtapaAnterior(osRecs.filter(r=>!osPrevia(r)).length,osRecs.filter(osPrevia).length,'viaje','viajes')}</span>
     </div>
   </div>`;
   if(osRecs.length){
@@ -426,7 +479,7 @@ async function verBenefPersona(nombre, grupo, nivel){
       return`<div class="bp-detalle-row">
         <div class="bp-detalle-row-icon" style="background:var(--tinte-eng);color:var(--blue)"><i class="ti ti-plane"></i></div>
         <div class="bp-detalle-row-mid">
-          <div class="bp-detalle-row-title">${f.Destino||'—'}</div>
+          <div class="bp-detalle-row-title">${f.Destino||'—'}${osPrevia(r)?chipEtapaAnterior():''}</div>
           <div class="bp-detalle-row-sub">${f.Proyecto||''}</div>
         </div>
         <div class="bp-detalle-row-meta">${fmt(f['Fecha inicio'])}${f['Días']?' · '+f['Días']+'d':''}</div>
@@ -441,7 +494,7 @@ async function verBenefPersona(nombre, grupo, nivel){
     <div class="bp-detalle-section-left">
       <div class="bp-detalle-section-icon" style="background:var(--tinte-pink);color:var(--text-pink-accent)"><i class="ti ti-users"></i></div>
       <span class="bp-detalle-section-title">Get Togethers</span>
-      <span class="bp-detalle-section-badge" style="background:var(--tinte-pink);color:var(--text-pink-accent)">${gtRecs.length}</span>
+      <span class="bp-detalle-section-badge" style="background:var(--tinte-pink);color:var(--text-pink-accent)">${conteoConEtapaAnterior(gtRecs.filter(r=>!gtPrevia(r)).length,gtRecs.filter(gtPrevia).length,'encuentro','encuentros')}</span>
     </div>
   </div>`;
   if(gtRecs.length){
@@ -453,7 +506,7 @@ async function verBenefPersona(nombre, grupo, nivel){
       return`<div class="bp-detalle-row">
         <div class="bp-detalle-row-icon" style="background:var(--tinte-pink);color:var(--text-pink-accent)"><i class="ti ti-users"></i></div>
         <div class="bp-detalle-row-mid">
-          <div class="bp-detalle-row-title">${f.Ciudad||'—'}${f['País']?` <span style="font-weight:500;color:var(--text3)">(${f['País']})</span>`:''}</div>
+          <div class="bp-detalle-row-title">${f.Ciudad||'—'}${f['País']?` <span style="font-weight:500;color:var(--text3)">(${f['País']})</span>`:''}${gtPrevia(r)?chipEtapaAnterior():''}</div>
         </div>
         <div class="bp-detalle-row-meta">${fmt(f.Fecha)}</div>
       </div>`;

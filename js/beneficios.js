@@ -1025,17 +1025,30 @@ function montoDeAsignacion(a,catalogo){
 // Airtable a marcar Inactivo cada uno de sus beneficios, así que quedan en
 // "Activo" para siempre. Esto los cierra con el dato que sí está cargado —la
 // fecha de egreso— sin tocar los registros.
+// Con varias fichas del mismo nombre, la que manda para un beneficio no es la
+// de hoy sino la que estaba vigente cuando se cargó. Sin esto, lo que se le
+// cubrió en su etapa anterior se juzga contra la ficha nueva y sale marcado
+// como una fecha mal cargada, cuando es historia legítima.
+function fichaVigenteEnFecha(nombre,fecha){
+  const fichas=fichasPorNombre(nombre);
+  if(fichas.length<2||!fecha) return personaPorNombre(nombre);
+  return fichas.find(f=>personaActivaEnFecha(f,fecha))||personaPorNombre(nombre);
+}
 function finEtapaDeAsignacion(fields){
-  const persona=personaPorNombre(fields?.Persona??fields?.BEONer);
+  const fecha=fields?.['Fecha activación']||'';
+  const persona=fichaVigenteEnFecha(fields?.Persona??fields?.BEONer,fecha);
   if(!persona) return '';
-  return finEtapaDeBeneficio(persona,fields?.['Fecha activación']||'');
+  return finEtapaDeBeneficio(persona,fecha);
 }
 // ¿Esta asignación es anterior a que la persona entrara a BEON? Devuelve la
 // fecha de ingreso si lo es, '' si no.
 function ingresoPosteriorAAsignacion(fields){
-  const persona=personaPorNombre(fields?.Persona??fields?.BEONer);
+  const fecha=fields?.['Fecha activación']||'';
+  // Misma idea: contra la ficha que estaba vigente ese día. Un beneficio de la
+  // ficha anterior no es una fecha anterior al ingreso, es de antes.
+  const persona=fichaVigenteEnFecha(fields?.Persona??fields?.BEONer,fecha);
   if(!persona) return '';
-  return beneficioAnteriorAlIngreso(persona,fields?.['Fecha activación']||'');
+  return beneficioAnteriorAlIngreso(persona,fecha);
 }
 // Una asignación está vigente si está en Activo Y cae dentro de una etapa de
 // la persona en BEON: ni antes de haber entrado, ni en una etapa que ya

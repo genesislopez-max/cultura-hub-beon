@@ -134,10 +134,29 @@ function managerDePersona(nombre){
 // El registro de Personas que corresponde a un nombre (o a un linked record
 // sin resolver), o undefined. El match es por nombre normalizado: acentos,
 // mayúsculas y espacios de más no tienen que decidir si se encuentra o no.
-function personaPorNombre(nombre){
+// Todas las fichas que coinciden con ese nombre. Normalmente es una sola,
+// pero puede haber más: cuando alguien vuelve a BEON se le suele cargar una
+// ficha nueva (cambió el correo, cambió de área) y la vieja queda.
+function fichasPorNombre(nombre){
   const buscado=normalizarNombre(nombreDePersonaRef(nombre));
-  if(!buscado) return undefined;
-  return (cachePersonasRaw||[]).find(x=>normalizarNombre(x.fields.Nombre)===buscado);
+  if(!buscado) return [];
+  return (cachePersonasRaw||[]).filter(x=>normalizarNombre(x.fields.Nombre)===buscado);
+}
+
+// La ficha que representa a esa persona HOY. Con varias del mismo nombre, el
+// Hub tomaba la primera que encontraba, que suele ser la más vieja: la de
+// alguien que volvió quedaba leída desde su ficha anterior, con su fecha de
+// egreso, y aparecía como ex BEONer con el presupuesto en cero.
+//
+// Entre varias gana la que está en el equipo hoy, y entre esas la de ingreso
+// más reciente. Si ninguna está activa se devuelve la de ingreso más nuevo,
+// que es la última que describió a esa persona.
+function personaPorNombre(nombre){
+  const fichas=fichasPorNombre(nombre);
+  if(fichas.length<2) return fichas[0];
+  const porIngreso=(a,b)=>String(b.fields?.['Fecha de ingreso']||'').localeCompare(String(a.fields?.['Fecha de ingreso']||''));
+  const enElEquipo=fichas.filter(estaEnElEquipo).sort(porIngreso);
+  return enElEquipo[0]||fichas.slice().sort(porIngreso)[0];
 }
 function personaActiva(nombre){
   const p=personaPorNombre(nombre);

@@ -122,6 +122,16 @@ function chipEtapaAnterior(){
   return ' <span class="badge badge-gray" title="De su etapa anterior en BEON: no cuenta para lo de hoy">etapa anterior</span>';
 }
 
+// Aviso de que hay más de una ficha con ese nombre. El Hub junta por nombre
+// —los beneficios, los viajes y los eventos se piden así—, de modo que la
+// card mezcla la historia de todas. No se puede resolver solo: hay que
+// unificarlas en Airtable, y mientras tanto conviene decirlo.
+function pillFichasDuplicadasHtml(nombre){
+  const cuantas=fichasPorNombre(nombre).length;
+  if(cuantas<2) return '';
+  return `<span class="bp-detalle-pill" style="background:var(--chip-amber-bg);color:var(--chip-amber-text)" title="Hay ${cuantas} fichas con este nombre en Personas. Todo lo que ves acá junta las ${cuantas}, porque el Hub relaciona por nombre."><i class="ti ti-users"></i>${cuantas} fichas con este nombre</span>`;
+}
+
 // Chip "Ex BEONer · hasta <fecha>" del encabezado de la card.
 function pillExBeonerHtml(nombre){
   const hasta=finEnBeonDe(nombre);
@@ -150,7 +160,7 @@ async function verBenefPersona(nombre, grupo, nivel){
   document.getElementById('bpd-pills').innerHTML=`
     <span class="bp-detalle-pill"><i class="ti ti-users"></i>${grupo}</span>
     <span class="bp-detalle-pill"><i class="ti ${iconoNivel(nivel)}"></i>${normalizarNivel(nivel)}</span>
-    ${pillExBeonerHtml(nombre)}${pillReingresoHtml(nombre)}`;
+    ${pillExBeonerHtml(nombre)}${pillReingresoHtml(nombre)}${pillFichasDuplicadasHtml(nombre)}`;
   document.getElementById('bpd-stats').innerHTML='';
   document.getElementById('bpd-body').innerHTML='<div style="text-align:center;padding:40px 0;color:var(--text3);font-size:13px;">Cargando...</div>';
   overlay.classList.add('open');
@@ -247,7 +257,11 @@ async function verBenefPersona(nombre, grupo, nivel){
   // Para quien se fue y volvió, el cierre no es de toda la card: se decide
   // asignación por asignación según de qué etapa venga.
   const finEtapaPrevia=finEtapaPreviaDe(nombre);
-  const finDeFila=f=>finEtapaDeFila(f,finEnBeon,finEtapaPrevia);
+  // Con varias fichas del mismo nombre, el cierre lo decide la ficha que
+  // estaba vigente cuando se cargó el beneficio (finEtapaDeAsignacion), no la
+  // de hoy. Si no coincidieran, el badge diría una cosa y el texto otra.
+  const variasFichas=fichasPorNombre(nombre).length>1;
+  const finDeFila=f=>variasFichas?finEtapaDeAsignacion(f):finEtapaDeFila(f,finEnBeon,finEtapaPrevia);
   const preIngresoDeFila=f=>ingresoPosteriorAAsignacion(f);
   // Las certificaciones no van en esta lista: tienen su propia sección más
   // abajo, con su tope y su detalle. Mostrarlas en los dos lados repetía el

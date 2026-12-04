@@ -68,8 +68,10 @@ function finEtapaPreviaDe(nombre){
 // si sigue corriendo. Si la persona se fue y no volvió, todo cerró con su
 // salida; si volvió, solo lo activado hasta el egreso anterior.
 function finEtapaDeFila(fields,finEnBeon,finEtapaPrevia){
-  if(finEnBeon) return finEnBeon;
   const act=fields?.['Fecha activación']||'';
+  // Mismo criterio que finEtapaDeBeneficio: lo cargado después de la salida
+  // no lo cierra esa salida.
+  if(finEnBeon) return act&&act>finEnBeon?'':finEnBeon;
   return finEtapaPrevia&&act&&act<=finEtapaPrevia?finEtapaPrevia:'';
 }
 
@@ -80,7 +82,9 @@ function finEtapaDeFila(fields,finEnBeon,finEtapaPrevia){
 // tres años le consumía la cobertura de vuelo que le corresponde ahora.
 function reingresoDe(nombre){
   const p=personaPorNombre(nombre);
-  return p&&reingresoVigente(p)?(p.fields['Fecha de reingreso']||''):'';
+  // fechaDeVuelta y no el campo pelado: la vuelta se puede haber cargado
+  // moviendo la Fecha de ingreso en vez de usar Fecha de reingreso.
+  return p&&reingresoVigente(p)?fechaDeVuelta(p):'';
 }
 
 // Para lo que tiene fecha de verdad: Off Sites, Get Together, actividades.
@@ -131,7 +135,7 @@ function pillExBeonerHtml(nombre){
 function pillReingresoHtml(nombre){
   const p=personaPorNombre(nombre);
   if(!p||!reingresoVigente(p)) return '';
-  const fin=p.fields['Fecha de egreso'],vuelta=p.fields['Fecha de reingreso'];
+  const fin=p.fields['Fecha de egreso'],vuelta=fechaDeVuelta(p);
   return `<span class="bp-detalle-pill" title="Trabajó antes en BEON hasta el ${fmt(fin)}"><i class="ti ti-rotate-clockwise"></i>Reingresó el ${fmt(vuelta)}</span>`;
 }
 

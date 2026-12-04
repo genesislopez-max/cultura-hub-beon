@@ -80,6 +80,7 @@ Variables opcionales:
 | `probar-listado-sin-baja.js` | el listado de ex BEONers con beneficios todavía en Activo, con su fecha de baja |
 | `probar-acceso-en-ficha.js` | el nivel de acceso al Hub se carga en la ficha, y solo lo concede un usuario Full |
 | `probar-etapa-anterior-eventos.js` | quien se fue y volvió arranca de cero: lo viejo se ve marcado y no descuenta cobertura |
+| `probar-benef-posterior-a-la-salida.js` | un beneficio cargado después de la salida figura activo, y la vuelta vale de las dos formas |
 | `probar-acceso-tem.js` | el TEM ve solo sus cinco secciones, y Beneficios le queda fijo en Engineers |
 
 ## Cómo escribir uno nuevo

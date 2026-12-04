@@ -325,11 +325,12 @@ async function renderResumenPersona(nombre){
 function periodosEnBeonTexto(f){
   const egreso=f?.['Fecha de egreso'];
   if(!egreso) return '';
-  const reingreso=f?.['Fecha de reingreso'];
+  // La vuelta puede estar en cualquiera de los dos campos de entrada.
+  const reingreso=fechaDeVuelta({fields:f});
   if(!reingresoVigente({fields:f})) {
     // Reingreso ya acordado pero que todavía no empezó: se avisa igual, es el
     // dato más importante de esa ficha.
-    return reingreso&&reingreso>egreso
+    return reingreso
       ? `${fmt(egreso)} · vuelve el ${fmt(reingreso)}`
       : fmt(egreso);
   }
@@ -353,12 +354,22 @@ function closeFichaPersona(){
 // Si más adelante se le registra un nuevo offboarding, la Fecha de egreso pasa
 // a ser posterior al reingreso y la persona vuelve a contar como egresada sola,
 // sin tocar nada más.
-function reingresoVigente(r){
+// La vuelta se puede haber cargado de dos maneras: en "Fecha de reingreso",
+// que es el campo pensado para eso, o moviendo la "Fecha de ingreso" a la
+// nueva. Las dos dicen lo mismo —una fecha de entrada posterior a la salida—
+// y leer solo la primera dejaba a la persona como ex BEONer para siempre.
+function fechaDeVuelta(r){
   const egreso=r?.fields?.['Fecha de egreso'];
-  const reingreso=r?.fields?.['Fecha de reingreso'];
-  if(!egreso||!reingreso||reingreso<=egreso) return false;
+  if(!egreso) return '';
+  const candidatas=[r?.fields?.['Fecha de reingreso'],r?.fields?.['Fecha de ingreso']]
+    .filter(f=>f&&f>egreso).sort();
+  return candidatas[candidatas.length-1]||'';
+}
+function reingresoVigente(r){
+  const vuelta=fechaDeVuelta(r);
+  if(!vuelta) return false;
   const hoy=new Date();hoy.setHours(0,0,0,0);
-  return new Date(reingreso+'T00:00:00')<=hoy;
+  return new Date(vuelta+'T00:00:00')<=hoy;
 }
 
 // Ya cumplió su último día de trabajo (Fecha de egreso vencida) y no volvió —
@@ -389,7 +400,10 @@ function yaEgreso(r){
 function finEtapaDeBeneficio(persona,fechaActivacion){
   const egreso=persona?.fields?.['Fecha de egreso'];
   if(!egreso) return '';
-  if(yaEgreso(persona)) return egreso;
+  // Lo cargado DESPUÉS de la fecha de salida no lo cierra esa salida: un
+  // beneficio no puede estar inactivo desde antes de existir. Casi siempre
+  // significa que la persona volvió y todavía no se cargó esa vuelta.
+  if(yaEgreso(persona)) return fechaActivacion&&fechaActivacion>egreso?'':egreso;
   if(!reingresoVigente(persona)) return '';
   // Volvió. Sin fecha de activación no se puede saber de qué etapa viene, y
   // cerrar un registro que no se puede fechar afirmaría algo que no consta.

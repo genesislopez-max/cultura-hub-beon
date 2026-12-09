@@ -42,6 +42,12 @@ function daysTo(ds){
   return Math.round((d-now)/86400000);
 }
 function safeStr(n){return Array.isArray(n)?n[0]||'':typeof n==='string'?n:String(n||'');}
+// Para meter en el HTML algo que vino de Airtable (nombres, títulos, motivos).
+// Vivía en side-panel.js, que carga último: cualquier archivo anterior que la
+// necesitara dependía de un orden de carga que no se ve desde el código.
+function escaparHtml(s){
+  return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
 function av(n){const s=safeStr(n);return AVS[s.split('').reduce((a,c)=>a+c.charCodeAt(0),0)%AVS.length];}
 function ini(n){const s=safeStr(n)||'?';return s.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();}
 function avH(n){const s=safeStr(n);return`<div class="avatar ${av(s)}">${ini(s)}</div>`;}

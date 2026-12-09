@@ -15,8 +15,12 @@ async function loadReviews(){
   // Si todavía no hay Personas cargadas no se filtra nada: más vale mostrar de
   // más que esconder reminders por un cache a medio llenar.
   const hayEngineers=cachePersonasRaw.some(p=>esEngineerActivoGD(p));
-  const gdRecs=allRecs.filter(r=>{
-    if(r.fields.Tipo!=='Glassdoor') return false;
+  // Todos los reminders de Glassdoor, sin filtrar por persona. La lista de la
+  // pestaña muestra solo los de Engineers activos, pero el aviso de nombres
+  // desparejos necesita ver también los que no resuelven contra ninguna ficha
+  // —que son justamente los que hay que mirar—, y ésos no entran a gdRecs.
+  cacheGDTodos=allRecs.filter(r=>r.fields.Tipo==='Glassdoor');
+  const gdRecs=cacheGDTodos.filter(r=>{
     const nombre=nombreDeEventoGD(r.fields);
     if(!nombre||!hayEngineers) return true;
     return esEngineerActivoGD(personaPorNombre(nombre));
@@ -32,7 +36,7 @@ async function loadReviews(){
   const proximasOrd=pendientes.slice().sort((a,b)=>(a.fields.Fecha||'').localeCompare(b.fields.Fecha||''));
   const proxima=proximasOrd[0];
   if(proxima){
-    const nombre=(proxima.fields.Evento||'').replace(/.*—\s*/,'').trim();
+    const nombre=nombreDeEventoGD(proxima.fields);
     const dias=proxima.fields.Fecha?Math.round((new Date(proxima.fields.Fecha+'T12:00:00')-hoy)/86400000):null;
     document.getElementById('rv-gd-prox').textContent=nombre;
     document.getElementById('rv-gd-prox-dias').textContent=dias===0?'¡Hoy!':dias===1?'Mañana':dias!==null?`en ${dias} días`:'sin fecha';
@@ -46,13 +50,14 @@ async function loadReviews(){
   const listEl=document.getElementById('sc-list-glassdoor');
   const moreEl=document.getElementById('sc-more-glassdoor');
   listEl.innerHTML=proximasOrd.slice(0,5).map(r=>{
-    const nombre=(r.fields.Evento||'').replace(/.*—\s*/,'').trim()||r.fields.Evento||'—';
+    const nombre=nombreDeEventoGD(r.fields)||r.fields.Evento||'—';
     return `<div class="sc-list-item">${avH(nombre)}<span class="sc-list-item-name">${nombre}</span></div>`;
   }).join('');
   moreEl.style.display=pendientes.length>5?'flex':'none';
 
   poblarGDManagers();
   filtrarGD();
+  renderAvisoNombresGD();
 }
 
 // ─── Sincronización / limpieza de reminders de Glassdoor ─────────────────────
@@ -186,6 +191,124 @@ function esEngineerActivoGD(p){
 function managerDeEventoGD(f){
   return personaDeEventoGD(f)?.fields?.Manager||'';
 }
+
+// ─── EMPAREJAR LOS NOMBRES DE LOS EVENTOS CON LAS FICHAS ─────────────────────
+// El Hub ya resuelve bien aunque el título del evento esté escrito distinto de
+// la ficha ("Jesus"/"Jesús"), pero el dato guardado en Airtable sigue
+// desparejo: quien mire la tabla Eventos a mano ve un nombre que no existe en
+// Personas. Esto empareja lo guardado, sin cambiar nada de cómo se muestra.
+//
+// Son dos situaciones distintas y NO se tratan igual:
+//
+//  · el nombre resuelve a una ficha pero está escrito distinto → se puede
+//    reescribir solo, porque sabemos de quién se trata;
+//  · el nombre no resuelve a ninguna ficha → no se toca. Puede ser alguien que
+//    ya no está, un nombre mal tipeado o una persona que nunca se cargó, y
+//    adivinar acá sería pegarle el reminder a la persona equivocada. Se listan
+//    para que los mire una persona.
+
+// Reescribe el título conservando todo lo de antes del guión (el emoji y el
+// "Review Glassdoor —"), que cambia según cuándo se creó el reminder.
+function tituloGDConNombre(titulo,nombre){
+  const t=String(titulo||'');
+  const i=t.lastIndexOf('—');
+  return i===-1?t:t.slice(0,i+1)+' '+String(nombre||'').trim();
+}
+
+// Los que se pueden emparejar solos.
+function desajustesDeNombreGD(eventos){
+  return (eventos||[]).map(r=>{
+    const f=r?.fields||{};
+    if(f.Tipo!=='Glassdoor') return null;
+    const titulo=f.Evento||'';
+    const enEvento=nombreDeEventoGD(f);
+    // Sin guión no hay prefijo que conservar: el título entero sería el
+    // nombre, y reescribirlo le cambiaría el formato al registro.
+    if(!enEvento||!titulo.includes('—')) return null;
+    const persona=personaPorNombre(enEvento);
+    const enFicha=(persona?.fields?.Nombre||'').trim();
+    if(!enFicha||enFicha===enEvento) return null;
+    return {id:r.id,titulo,enEvento,enFicha,tituloNuevo:tituloGDConNombre(titulo,enFicha)};
+  }).filter(Boolean);
+}
+
+// Los que hay que mirar a mano.
+function eventosGDSinFicha(eventos){
+  return (eventos||[]).map(r=>{
+    const f=r?.fields||{};
+    if(f.Tipo!=='Glassdoor') return null;
+    const nombre=nombreDeEventoGD(f);
+    if(!nombre||personaPorNombre(nombre)) return null;
+    return {id:r.id,titulo:f.Evento||'',nombre};
+  }).filter(Boolean);
+}
+
+// El texto del aviso. Aparte del render para poder probarlo sin DOM: lo que
+// dice el cartel y lo que después hace el botón tienen que coincidir.
+function textoAvisoNombresGD(desajustes,sinFicha){
+  const partes=[];
+  if(desajustes.length){
+    const n=desajustes.length;
+    partes.push(`<b>${n} reminder${n!==1?'s':''}</b> ${n!==1?'tienen':'tiene'} el nombre escrito distinto que la ficha de la persona (por ejemplo, <b>${escaparHtml(desajustes[0].enEvento)}</b> en vez de <b>${escaparHtml(desajustes[0].enFicha)}</b>). El Hub ya los resuelve bien; lo que queda desparejo es el dato guardado en Airtable.`);
+  }
+  if(sinFicha.length){
+    const n=sinFicha.length;
+    partes.push(`<b>${n} reminder${n!==1?'s':''}</b> ${n!==1?'no corresponden':'no corresponde'} a ninguna ficha de Personas (${sinFicha.slice(0,3).map(e=>escaparHtml(e.nombre)).join(', ')}${n>3?` y ${n-3} más`:''}). Ésos no se tocan: puede ser alguien que ya no está o un nombre mal cargado, y hay que mirarlos a mano.`);
+  }
+  return partes.join(' ');
+}
+
+function renderAvisoNombresGD(){
+  const cont=document.getElementById('gd-aviso-nombres');
+  if(!cont) return;
+  const desajustes=desajustesDeNombreGD(cacheGDTodos);
+  const sinFicha=eventosGDSinFicha(cacheGDTodos);
+  if(!desajustes.length&&!sinFicha.length){ cont.innerHTML=''; return; }
+  // El botón solo para quien puede escribir: el servidor igual rechaza el
+  // PATCH, pero ofrecer una acción que va a fallar no ayuda a nadie.
+  const boton=desajustes.length&&typeof puedeEscribir==='function'&&puedeEscribir()
+    ?`<button id="btn-emparejar-nombres" onclick="emparejarNombresGD()" style="background:none;border:none;padding:0;margin-left:4px;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer">Emparejarlos</button>`
+    :'';
+  cont.innerHTML=`<div style="display:flex;gap:8px;align-items:flex-start;margin:0 0 10px;padding:10px 12px;border-radius:10px;background:var(--chip-amber-bg);color:var(--chip-amber-text);font-size:12px;line-height:1.5">
+    <i class="ti ti-user-question" style="font-size:15px;flex-shrink:0;margin-top:1px"></i>
+    <span>${textoAvisoNombresGD(desajustes,sinFicha)}${boton}</span>
+  </div>`;
+}
+
+// Lo que el cartel de confirmación le muestra a la persona antes de escribir.
+function confirmacionEmparejarGD(desajustes){
+  const muestra=desajustes.slice(0,8).map(d=>`  ${d.enEvento}  →  ${d.enFicha}`).join('\n');
+  const resto=desajustes.length>8?`\n  …y ${desajustes.length-8} más`:'';
+  return `Se va a reescribir el nombre de ${desajustes.length} reminder${desajustes.length!==1?'s':''} de Glassdoor para que coincida con la ficha de cada persona:\n\n${muestra}${resto}\n\nNo cambia ninguna fecha ni ningún estado: solo el nombre del título.`;
+}
+
+async function emparejarNombresGD(){
+  const desajustes=desajustesDeNombreGD(cacheGDTodos);
+  if(!desajustes.length){ toast('No hay nombres para emparejar.'); return; }
+  if(!confirm(confirmacionEmparejarGD(desajustes))) return;
+
+  const btn=document.getElementById('btn-emparejar-nombres');
+  if(btn){ btn.disabled=true; btn.textContent='Emparejando…'; }
+
+  let hechos=0;
+  const fallados=[];
+  for(const d of desajustes){
+    try{
+      await atPatch(`Eventos/${d.id}`,{Evento:d.tituloNuevo});
+      hechos++;
+    }catch(e){
+      fallados.push(d.enEvento);
+      console.error('Error emparejando el nombre del reminder:',d.id,e.message);
+    }
+  }
+
+  // Nunca decir "listo" si alguno no se pudo: el que lo lee tiene que saber
+  // que quedó trabajo sin hacer.
+  if(fallados.length) toast(`⚠️ ${hechos} emparejado${hechos!==1?'s':''}, ${fallados.length} sin poder: ${fallados.slice(0,3).join(', ')}`,true);
+  else toast(`✅ ${hechos} nombre${hechos!==1?'s':''} emparejado${hechos!==1?'s':''} con la ficha.`);
+
+  await loadReviews();
+}
 function poblarGDManagers(){
   const sel=document.getElementById('gd-manager');
   if(!sel) return;
@@ -211,7 +334,7 @@ function filtrarGD(){
   const hoy2=new Date();hoy2.setHours(12,0,0,0); // ver comentario en loadReviews()
   tb.innerHTML=filtrados.map((r)=>{
     const f=r.fields;
-    const nombre=(f.Evento||'').replace(/[^—]+—\s*/,'').trim()||f.Evento||'—';
+    const nombre=nombreDeEventoGD(f)||f.Evento||'—';
     const solicitada=f.Estado==='Completado'||f.Estado==='Solicitada';
     const noAplica=f.Estado==='No aplica';
     const diasRestantes=f.Fecha?Math.round((new Date(f.Fecha+'T12:00:00')-hoy2)/86400000):null;
@@ -341,7 +464,7 @@ async function cambiarFechaGD(id,nuevaFecha){
 // eliminarlo, y queda reversible por si la situación cambia.
 async function marcarGDNoAplica(id){
   const rec=cacheGDRecs.find(r=>r.id===id);
-  const nombre=rec?(rec.fields.Evento||'').replace(/.*—\s*/,'').trim():'';
+  const nombre=rec?nombreDeEventoGD(rec.fields):'';
   if(!confirm(`¿Marcar como "No aplica" el reminder de Glassdoor de ${nombre||'esta persona'}?`)) return;
   try{
     await atPatch(`Eventos/${id}`,{Estado:'No aplica'});

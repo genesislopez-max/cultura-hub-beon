@@ -875,9 +875,6 @@ function montoBenefAsignado(fields,benefCatalogo,nombreBeneficio){
 // El dato falta en bastantes registros, y abrir el modal de edición entero para
 // escribir una línea era desproporcionado: la fila que dice "Curso sin cargar"
 // se completa ahí mismo.
-function escaparHtml(s){
-  return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-}
 function contenidoCursoLinea(id,curso){
   const texto=(curso||'').trim();
   if(texto) return `<i class="ti ti-book"></i><span>${escaparHtml(texto)}</span>`;

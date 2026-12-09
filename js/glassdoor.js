@@ -12,13 +12,14 @@ async function loadReviews(){
   // Solo Engineers activos — cruzar con cachePersonasRaw. Alguien que ya
   // egresó no tiene que seguir apareciendo como pendiente de Glassdoor (el
   // offboarding ya se encarga de eso, no hace falta borrar el reminder a mano).
-  const engineerNames=new Set(
-    cachePersonasRaw.filter(p=>!yaEgreso(p)&&(p.fields['Rol en empresa']||'').trim()==='Engineer').map(p=>(p.fields.Nombre||'').trim())
-  );
+  // Si todavía no hay Personas cargadas no se filtra nada: más vale mostrar de
+  // más que esconder reminders por un cache a medio llenar.
+  const hayEngineers=cachePersonasRaw.some(p=>esEngineerActivoGD(p));
   const gdRecs=allRecs.filter(r=>{
     if(r.fields.Tipo!=='Glassdoor') return false;
-    const nombre=(r.fields.Evento||'').replace(/.*—\s*/,'').trim();
-    return !nombre||engineerNames.size===0||engineerNames.has(nombre);
+    const nombre=nombreDeEventoGD(r.fields);
+    if(!nombre||!hayEngineers) return true;
+    return esEngineerActivoGD(personaPorNombre(nombre));
   });
   cacheGDRecs=gdRecs;
 
@@ -115,15 +116,19 @@ async function limpiarGlassdoorCoreTeam(){
     atGet('Personas').catch(()=>({records:[]}))
   ]);
 
+  // Este botón BORRA registros, así que el cruce por nombre tiene que ser el
+  // mismo de toda la pestaña: con la comparación exacta anterior, un acento de
+  // diferencia entre el título del evento y la ficha ("Jesus"/"Jesús") daba
+  // "no es Engineer" y se llevaba puesto el reminder de un engineer.
   const engineers=new Set(
     (dPersonas.records||[])
       .filter(p=>(p.fields['Rol en empresa']||'').trim()==='Engineer')
-      .map(p=>(p.fields.Nombre||'').trim())
+      .map(p=>normalizarNombre(p.fields.Nombre))
+      .filter(Boolean)
   );
 
   const aEliminar=(dEventos.records||[]).filter(r=>{
-    const evento=r.fields.Evento||'';
-    const nombre=evento.replace(/.*—\s*/,'').trim();
+    const nombre=normalizarNombre(nombreDeEventoGD(r.fields));
     return nombre&&!engineers.has(nombre);
   });
 
@@ -152,12 +157,34 @@ async function limpiarGlassdoorCoreTeam(){
   await loadReviews();
 }
 
-// Manager de la persona asociada a un reminder de Glassdoor — el Evento no
-// tiene el dato directo, hay que cruzarlo contra Personas por nombre.
+// El Evento de Glassdoor no guarda a la persona: la lleva escrita en el título
+// ("Glassdoor Review — Fulano") y hay que cruzarla contra Personas por nombre.
+//
+// Ese cruce se hacía con una comparación exacta (`Nombre.trim()===nombre`) y
+// quedándose con la PRIMERA ficha que apareciera. Las dos cosas fallaban:
+//
+//  · con un acento de diferencia entre el título del evento y la ficha
+//    ("Jesus"/"Jesús") no encontraba a nadie, y el reminder desaparecía de la
+//    pestaña entero — no es que mostrara el dato mal, es que el engineer no
+//    figuraba en la lista ni en el contador;
+//  · con dos fichas de la misma persona (la de siempre: cambió de correo y se
+//    le cargó una nueva) tomaba la vieja, así que al cambiarle el TEM en la
+//    ficha vigente Glassdoor seguía mostrando el TEM anterior.
+//
+// personaPorNombre() resuelve las dos: compara con el nombre normalizado y,
+// cuando hay varias fichas, se queda con la que está en el equipo hoy. Es el
+// mismo criterio que usan Beneficios, la card de la persona y Ex BEONers.
+function nombreDeEventoGD(f){
+  return (f?.Evento||'').replace(/.*—\s*/,'').trim();
+}
+function personaDeEventoGD(f){
+  return personaPorNombre(nombreDeEventoGD(f));
+}
+function esEngineerActivoGD(p){
+  return !!p&&!yaEgreso(p)&&(p.fields?.['Rol en empresa']||'').trim()==='Engineer';
+}
 function managerDeEventoGD(f){
-  const nombre=(f.Evento||'').replace(/.*—\s*/,'').trim();
-  const persona=cachePersonasRaw.find(p=>(p.fields.Nombre||'').trim()===nombre);
-  return persona?.fields.Manager||'';
+  return personaDeEventoGD(f)?.fields?.Manager||'';
 }
 function poblarGDManagers(){
   const sel=document.getElementById('gd-manager');
@@ -226,11 +253,11 @@ function openGDModal(id){
   if(!rec) return;
   gdModalId=id;
   const f=rec.fields;
-  const nombre=(f.Evento||'').replace(/.*—\s*/,'').trim();
+  const nombre=nombreDeEventoGD(f);
 
-  // Buscar info de la persona en cachePersonasRaw
-  const persona=cachePersonasRaw.find(p=>(p.fields.Nombre||'').trim()===nombre);
-  const pf=persona?.fields||{};
+  // Ficha de la persona — por nombre normalizado y, si tiene más de una, la
+  // que está vigente (ver el comentario de personaDeEventoGD).
+  const pf=personaDeEventoGD(f)?.fields||{};
 
   document.getElementById('gd-modal-nombre').textContent=nombre;
 

@@ -28,6 +28,9 @@ let dragId=null;
 
 // Glassdoor
 let cacheGDRecs=[];
+// Todos los reminders de Glassdoor, incluidos los que no resuelven contra
+// ninguna ficha (cacheGDRecs deja solo los de Engineers activos).
+let cacheGDTodos=[];
 let gdModalId=null;
 
 // Proyectos / Meet our Teams

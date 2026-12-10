@@ -155,6 +155,50 @@ test('la confirmación muestra el cambio y aclara que no toca fechas ni estados'
   assert.match(texto,/No cambia ninguna fecha ni ningún estado/);
 });
 
+// ── El chequeo que informa "Sincronizar Glassdoor" ──
+// El aviso de la tabla aparece solo cuando hay algo, así que cuando está todo
+// bien no queda ninguna señal y no se distingue "está en orden" de "no anda".
+
+test('cuando está todo bien, lo dice con el número',()=>{
+  const ctx=ctxGD();
+  assert.equal(ctx.textoChequeoNombresGD(23,[],[]),
+    'nombres al día: los 23 reminders coinciden con su ficha');
+});
+
+test('con uno solo, lo dice en singular',()=>{
+  const ctx=ctxGD();
+  assert.equal(ctx.textoChequeoNombresGD(1,[],[]),
+    'nombres al día: el único reminder coincide con su ficha');
+});
+
+test('sin reminders cargados no dice que está todo bien',()=>{
+  const ctx=ctxGD();
+  assert.match(ctx.textoChequeoNombresGD(0,[],[]),/todavía no hay reminders/);
+});
+
+test('si hay algo pendiente, lo dice y manda al aviso',()=>{
+  const ctx=ctxGD();
+  const txt=ctx.textoChequeoNombresGD(10,[{enEvento:'a',enFicha:'á'}],[{nombre:'Pedro Gomez'}]);
+  assert.match(txt,/⚠️/);
+  assert.match(txt,/1 con el nombre escrito distinto/);
+  assert.match(txt,/1 sin ficha en Personas \(Pedro Gomez\)/);
+  assert.match(txt,/mirá el aviso arriba de la tabla/);
+  assert.doesNotMatch(txt,/al día/);
+});
+
+test('con muchos huérfanos recorta la lista',()=>{
+  const ctx=ctxGD();
+  const sin=['A','B','C','D','E'].map(n=>({nombre:n}));
+  const txt=ctx.textoChequeoNombresGD(10,[],sin);
+  assert.match(txt,/5 sin ficha en Personas \(A, B, C…\)/);
+});
+
+test('si solo hay un tipo de problema, no nombra el otro',()=>{
+  const ctx=ctxGD();
+  assert.doesNotMatch(ctx.textoChequeoNombresGD(10,[{enEvento:'a',enFicha:'á'}],[]),/sin ficha/);
+  assert.doesNotMatch(ctx.textoChequeoNombresGD(10,[],[{nombre:'X'}]),/escrito distinto/);
+});
+
 test('con muchos, la confirmación recorta y dice cuántos faltan',()=>{
   const ctx=ctxGD();
   const fichas=[],evs=[];

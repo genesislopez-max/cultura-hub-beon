@@ -1939,7 +1939,11 @@
     </div>
 
     <div class="ev-modal-footer">
-      <button class="ev-btn-borrar" id="ev-puntaje-btn-borrar" onclick="borrarPuntajeEvento()" style="display:none"><i class="ti ti-trash"></i>Borrar datos</button>
+      <!-- Dos acciones distintas y vecinas: una borra solo el puntaje (que vive
+           en "Eventos Feedback"), la otra borra el evento entero con sus filas
+           de asistencia. Los textos lo dicen para que no se confundan. -->
+      <button class="ev-btn-borrar" id="ev-puntaje-btn-borrar" onclick="borrarPuntajeEvento()" style="display:none"><i class="ti ti-eraser"></i>Borrar el puntaje</button>
+      <button class="ev-btn-eliminar" id="ev-puntaje-btn-eliminar" onclick="eliminarEventoCompleto()" style="display:none"><i class="ti ti-trash"></i>Eliminar el evento</button>
       <div style="display:flex;gap:10px;margin-left:auto">
         <button class="ev-btn-cancelar" onclick="cerrarPuntajeEventoModal()">Cancelar</button>
         <button class="ev-btn-guardar" onclick="guardarPuntajeEvento()"><i class="ti ti-check"></i>Guardar</button>

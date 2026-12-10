@@ -108,8 +108,13 @@ async function sincronizarGlassdoor(){
 
   btn.disabled=false;btn.innerHTML='<i class="ti ti-refresh"></i> Sincronizar Glassdoor';
   const msg=`✅ Glassdoor sincronizado: ${creados} reminders creados, ${omitidos} ya existían o ya vencieron${sinFecha?' · '+sinFecha+' sin fecha de ingreso':''}${noAplica?' · '+noAplica+' omitidos (no son Engineers)':''}`;
-  toast(msg);
+  // El chequeo de nombres va DESPUÉS de recargar, para mirar lo que acaba de
+  // quedar en la base (incluidos los reminders recién creados). Y va en el
+  // mismo toast, no en uno aparte: el toast es un solo elemento, así que un
+  // segundo mensaje pisaría al primero y se perdería el resultado del sync.
   await loadReviews();
+  const faltante=hayNombresPendientesGD();
+  toast(`${msg} · ${textoChequeoNombresGD(cacheGDTodos.length,desajustesDeNombreGD(cacheGDTodos),eventosGDSinFicha(cacheGDTodos))}`,faltante);
 }
 
 async function limpiarGlassdoorCoreTeam(){
@@ -241,6 +246,26 @@ function eventosGDSinFicha(eventos){
     if(!nombre||personaPorNombre(nombre)) return null;
     return {id:r.id,titulo:f.Evento||'',nombre};
   }).filter(Boolean);
+}
+
+// ¿Queda algo de nombres por resolver?
+function hayNombresPendientesGD(){
+  return !!(desajustesDeNombreGD(cacheGDTodos).length||eventosGDSinFicha(cacheGDTodos).length);
+}
+
+// El aviso de arriba de la tabla aparece solo cuando hay algo, así que cuando
+// está todo bien no queda ninguna señal: no se distingue "está todo en orden"
+// de "esto no anda". Por eso "Sincronizar Glassdoor" —que es el botón que ya
+// se usa para poner la pestaña al día— dice siempre cómo quedaron los nombres,
+// haya o no haya algo que corregir.
+function textoChequeoNombresGD(total,desajustes,sinFicha){
+  if(!total) return 'todavía no hay reminders de Glassdoor cargados';
+  if(!desajustes.length&&!sinFicha.length)
+    return `nombres al día: ${total===1?'el único reminder coincide':`los ${total} reminders coinciden`} con su ficha`;
+  const partes=[];
+  if(desajustes.length) partes.push(`${desajustes.length} con el nombre escrito distinto que la ficha`);
+  if(sinFicha.length) partes.push(`${sinFicha.length} sin ficha en Personas (${sinFicha.slice(0,3).map(e=>e.nombre).join(', ')}${sinFicha.length>3?'…':''})`);
+  return `⚠️ nombres: ${partes.join(' y ')} — mirá el aviso arriba de la tabla`;
 }
 
 // El texto del aviso. Aparte del render para poder probarlo sin DOM: lo que

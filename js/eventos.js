@@ -46,7 +46,11 @@ function combinarEventos(avRows,gtRows,feedbackRows){
 
   const lista=[
     ...Object.values(avMapa).map(e=>({fuente:'Actividades',evento:e.evento,fecha:e.fecha,asistentes:e.asistentes.length})),
-    ...Object.values(gtMapa).map(e=>({fuente:'Get Together',evento:e.evento,fecha:e.fecha,asistentes:e.asistentes.length})),
+    // La ciudad viaja con el evento: es la mitad de la clave con la que se
+    // agrupó (Ciudad+Fecha), y sin ella habría que deducirla del nombre
+    // sintetizado ("Get Together — Córdoba") partiendo por un guión que
+    // también puede aparecer en el nombre de una ciudad.
+    ...Object.values(gtMapa).map(e=>({fuente:'Get Together',evento:e.evento,fecha:e.fecha,ciudad:e.ciudad,asistentes:e.asistentes.length})),
   ].map(ev=>{
     const fb=feedbackPorClave[`${ev.fuente}|${ev.evento}|${ev.fecha}`];
     return {...ev,
@@ -492,7 +496,7 @@ let evPuntajeActual=null; // {fuente, evento, fecha, asistentes} del evento con 
 
 function abrirPuntajeEventoModal(fuente,evento,fecha){
   const existente=cacheEventosLista.find(e=>e.fuente===fuente&&e.evento===evento&&e.fecha===fecha);
-  evPuntajeActual={fuente,evento,fecha,asistentes:existente?.asistentes||0};
+  evPuntajeActual={fuente,evento,fecha,ciudad:existente?.ciudad,asistentes:existente?.asistentes||0};
 
   const src=EV_SRC_ICONO[fuente]||EV_SRC_ICONO['Actividades'];
   document.getElementById('ev-puntaje-titulo').textContent=evento;
@@ -507,6 +511,10 @@ function abrirPuntajeEventoModal(fuente,evento,fecha){
   document.getElementById('ev-puntaje-invitados').value=existente?.invitados??'';
   document.getElementById('ev-puntaje-conclusiones').value=existente?.conclusiones??'';
   document.getElementById('ev-puntaje-btn-borrar').style.display=feedbackRawDe(fuente,evento,fecha)?'flex':'none';
+  // Eliminar el evento entero siempre se puede ofrecer (sus filas de asistencia
+  // son lo que lo hace existir); borrar el puntaje, solo si hay uno cargado.
+  const btnEliminar=document.getElementById('ev-puntaje-btn-eliminar');
+  if(btnEliminar) btnEliminar.style.display=(typeof puedeEscribir!=='function'||puedeEscribir())?'flex':'none';
   actualizarPreviewPuntaje();
   actualizarTasaRespuesta();
   actualizarTasaAsistencia();
@@ -616,6 +624,99 @@ async function guardarPuntajeEvento(){
   toast('✅ Guardado');
   cerrarPuntajeEventoModal();
   await recargarFeedbackEventos();
+}
+
+// ─── ELIMINAR UN EVENTO ───────────────────────────────────────────────────────
+// Acá un evento NO es un registro: la lista se arma agrupando las filas de
+// asistencia de "Asistencia a Actividades" (por Evento+Fecha) y de "Get
+// Together" (por Ciudad+Fecha). O sea que no hay un "evento" que borrar —
+// eliminarlo es borrar todas sus filas de asistencia, y con ellas el registro
+// de que esas personas asistieron.
+//
+// Por eso el cartel de confirmación dice cuántas filas son y de qué tabla, en
+// vez de un "¿Estás seguro?" genérico: quien lo lee tiene que poder darse
+// cuenta de que está borrando el historial de 39 personas y no una fila suelta.
+//
+// Hasta ahora no se podía hacer desde ningún lado: en el modal solo se podía
+// borrar el puntaje (que vive aparte, en "Eventos Feedback"), y el form de
+// Asistencia a Actividades exige al menos un asistente, así que tampoco servía
+// para vaciar un evento cargado por error.
+
+// Las filas que componen un evento de la lista. Recibe las filas por parámetro
+// para poder probarlo sin tocar los caches globales.
+function registrosDeEvento(ev,avRows,gtRows){
+  const fecha=ev?.fecha||'';
+  if(ev?.fuente==='Get Together'){
+    const ciudad=ev.ciudad||'Sin ciudad';
+    return {tabla:'Get Together',ids:(gtRows||cacheGetTogetherRaw||[]).filter(r=>{
+      const f=r.fields||{};
+      return (f.Ciudad||'Sin ciudad')===ciudad&&(f.Fecha||'')===fecha;
+    }).map(r=>r.id)};
+  }
+  return {tabla:'Asistencia a Actividades',ids:(avRows||cacheAVRaw||[]).filter(r=>{
+    const f=r.fields||{};
+    return (f.Evento||'—')===(ev?.evento||'—')&&(f.Fecha||'')===fecha;
+  }).map(r=>r.id)};
+}
+
+// Lo que el cartel muestra antes de borrar. Aparte de la acción para poder
+// probarlo: lo que dice y lo que después hace tienen que coincidir.
+function textoConfirmarEliminarEvento(ev,tabla,cuantos,tieneFeedback){
+  const lineas=[`Vas a eliminar "${ev?.evento||'este evento'}" del ${fmt(ev?.fecha)}.`,'','Se borra:'];
+  if(cuantos) lineas.push(`· ${cuantos} registro${cuantos!==1?'s':''} de asistencia en "${tabla}"`);
+  if(tieneFeedback) lineas.push('· El puntaje, el comentario y las conclusiones del evento');
+  lineas.push('',
+    'Deja de figurar que esas personas asistieron, y el evento sale del histórico y de las métricas del trimestre.',
+    'No se puede deshacer.');
+  return lineas.join('\n');
+}
+
+async function eliminarEventoCompleto(){
+  if(!evPuntajeActual) return;
+  if(typeof puedeEscribir==='function'&&!puedeEscribir()) return;
+  const ev=evPuntajeActual;
+  const {tabla,ids}=registrosDeEvento(ev);
+  const fbRaw=feedbackRawDe(ev.fuente,ev.evento,ev.fecha);
+  if(!ids.length&&!fbRaw){
+    toast('No quedan registros de este evento para eliminar.',true);
+    return;
+  }
+  if(!confirm(textoConfirmarEliminarEvento(ev,tabla,ids.length,!!fbRaw))) return;
+
+  const btn=document.getElementById('ev-puntaje-btn-eliminar');
+  if(btn) btn.disabled=true;
+
+  let error=null;
+  try{
+    if(ids.length) await atDeleteBatch(tabla,ids);
+    if(fbRaw) await atDelete('Eventos Feedback',fbRaw.id);
+  }catch(e){ error=e.message; }
+  if(btn) btn.disabled=false;
+
+  cerrarPuntajeEventoModal();
+
+  if(error){
+    // Un borrado a medias (atDeleteBatch va de a 10) dejaría el cache mintiendo
+    // sobre lo que quedó en la base, así que acá sí se vuelve a bajar todo.
+    cacheAVRaw=[]; cacheGetTogetherRaw=[];
+    await loadEventos();
+    toast('⚠️ No se pudo eliminar del todo: '+error,true);
+    return;
+  }
+
+  // Con el borrado completo alcanza con sacar las filas del cache: volver a
+  // bajar las tablas son miles de registros paginados de a 100. Las secciones
+  // que las usan quedan marcadas para recargar cuando se entre.
+  const borrados=new Set(ids);
+  if(tabla==='Get Together') cacheGetTogetherRaw=cacheGetTogetherRaw.filter(r=>!borrados.has(r.id));
+  else cacheAVRaw=cacheAVRaw.filter(r=>!borrados.has(r.id));
+  if(typeof seccionesCargadas!=='undefined'){
+    seccionesCargadas.delete('actividades');
+    seccionesCargadas.delete('gettogether');
+  }
+
+  await recargarFeedbackEventos();
+  toast(`✅ Evento eliminado · ${ids.length} registro${ids.length!==1?'s':''} de asistencia`);
 }
 
 async function borrarPuntajeEvento(){

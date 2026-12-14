@@ -152,6 +152,19 @@ const TABLAS={
   const orden=r.certs.map(f=>f.titulo).join(' | ');
   if(!/AWS Solutions.*CKA.*sin nombre/.test(orden)) fallas.push('no van de la más reciente a la más vieja: '+orden);
   if(aws&&!/desde Beneficios/.test(aws.sub)) fallas.push('no dice de dónde sale, así que no se sabe dónde corregirla');
+
+  // 4b · La fecha dice qué representa. Es un tope anual que se gasta por uso,
+  // así que la fecha es cuándo se usó — no desde cuándo "está activo", que es
+  // lo de un beneficio que corre en el tiempo.
+  r.certs.forEach(f=>{
+    if(/Activo desde/.test(f.sub))
+      fallas.push(`"${f.titulo}" dice "Activo desde", que no describe un beneficio por uso: ${f.sub}`);
+    if(!/^Utilizado el \d/.test(f.sub)&&!/^Sin fecha registrada/.test(f.sub))
+      fallas.push(`"${f.titulo}" muestra la fecha sin decir qué es: ${f.sub}`);
+  });
+  // Y vale para los dos orígenes, no solo para las que vienen de Beneficios.
+  const cka=porTitulo('^CKA$');
+  if(cka&&!/^Utilizado el /.test(cka.sub)) fallas.push('la que viene de Capacitaciones no lleva la etiqueta: '+cka.sub);
   if(!/\$750 \/ \$2\.000/.test(r.barra)) fallas.push('la barra no suma las tres (300+300+150): '+r.barra);
 
   // 5 · Y se puede editar, borrar y completar el nombre desde su propia fila

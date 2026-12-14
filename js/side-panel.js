@@ -409,7 +409,7 @@ async function verBenefPersona(nombre, grupo, nivel){
         <div class="bp-detalle-row-icon" style="background:${capEstilo.tinte};color:${capEstilo.accent}"><i class="ti ${capEstilo.icon}"></i></div>
         <div class="bp-detalle-row-mid">
           <div class="bp-detalle-row-title"${c.titulo?'':' style="color:var(--text3);font-weight:500"'}>${tituloCertHtml(c)}</div>
-          <div class="bp-detalle-row-sub">${c.fecha?fmt(c.fecha):'Sin fecha registrada'}${origenCertTexto(c)}${linkCertHtml(c.url)}</div>
+          <div class="bp-detalle-row-sub">${fechaCertTexto(c)}${origenCertTexto(c)}${linkCertHtml(c.url)}</div>
           ${c.comentario?`<div class="bp-detalle-row-coment"><i class="ti ti-message-2"></i><span>${escaparHtml(c.comentario)}</span></div>`:''}
         </div>
         <div class="bp-detalle-row-meta" style="font-weight:700;color:${c.vigente?'var(--blue)':'var(--text3)'}">$${c.monto.toLocaleString('es-AR')}</div>
@@ -644,6 +644,17 @@ function origenCertTexto(c){
     : ' · <span style="color:var(--text3)" title="Es de una etapa anterior de la persona en BEON: no consume el tope de hoy">desde Beneficios · fuera de período</span>';
 }
 
+// La fecha de la fila. Courses / Certifications Sponsorship no es un beneficio
+// que "esté activo desde" una fecha: es un tope anual que se gasta por uso —
+// cada curso o certificación se usa un día y consume parte del cupo—. Decir
+// "Utilizado el" nombra el hecho que la fecha representa.
+//
+// Antes iba sin ninguna etiqueta: la fila mostraba una fecha suelta ("01 de
+// jul de 2026 · desde Beneficios") que no decía qué era esa fecha.
+function fechaCertTexto(c){
+  return c?.fecha?`Utilizado el ${fmt(c.fecha)}`:'Sin fecha registrada';
+}
+
 // El nombre de la certificación. Si no está cargado se dice, en vez de
 // inventarle un título con otro campo: así se nota que falta el dato y se lo
 // puede cargar con el lápiz de la misma fila.
@@ -755,7 +766,11 @@ function periodoBenefAsignado(fields,nombreBeneficio,finEnBeon){
     return fechaAct?`Fecha de publicación: ${fmt(fechaAct)}`:'Sin fecha de publicación';
   }
   const etiquetaPuntual=esBeneficioUdemy(nombreBeneficio)?'Solicitado el'
-    :esBeneficioCertifications(nombreBeneficio)?'Solicitado el'
+    // Una sola palabra para Courses/Certifications en todo el Hub: la sección
+    // Certifications Sponsorship dice "Utilizado el", y esta rama tiene que
+    // decir lo mismo si alguna vez vuelve a renderizar uno (hoy no los
+    // muestra: quedan fuera de la lista por consumeTopeBeneficios).
+    :esBeneficioCertifications(nombreBeneficio)?'Utilizado el'
     :esBeneficioCredenciales(nombreBeneficio)?'Credenciales compartidas el'
     :esBeneficioOneTime(nombreBeneficio)?'Usado el':'';
 

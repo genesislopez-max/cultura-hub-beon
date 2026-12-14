@@ -687,9 +687,14 @@ function filtrarBenefDetalle(){
 }
 function contenidoBenefDetalle(r,grupoFiltro,temFiltro){
   const activos=personasActivasBeneficio(r.fields.Beneficio,grupoFiltro,temFiltro);
+  // El Hardware Bonus se habilita por tiempo en el nivel, así que acá no
+  // alcanza con quién lo tiene: lo que hace falta es quién ya cumple y
+  // todavía no lo recibió.
+  const elegibilidad=esBeneficioOneTime(r.fields.Beneficio)
+    ?bloqueElegiblesHardwareHtml(r,grupoFiltro,temFiltro):'';
   if(!activos.length){
     const sufijoGrupo=(grupoFiltro==='Engineers'||grupoFiltro==='Core Team')?` de ${grupoFiltro}`:'';
-    return `<div style="color:var(--text3);font-size:12px;">Nadie${sufijoGrupo} tiene este beneficio activo en este momento.</div>`;
+    return `<div style="color:var(--text3);font-size:12px;">Nadie${sufijoGrupo} tiene este beneficio activo en este momento.</div>${elegibilidad}`;
   }
   const items=activos.map(a=>{
     const nombre=typeof a.fields.Persona==='string'?a.fields.Persona:(Array.isArray(a.fields.Persona)?a.fields.Persona[0]:'—');
@@ -697,7 +702,59 @@ function contenidoBenefDetalle(r,grupoFiltro,temFiltro){
     const extra=[a.fields.Frecuencia,a.fields['Profesional Asignado'],a.fields.Curso,a.fields.Quarter].filter(Boolean).join(' · ');
     return `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)">${avH(nombre)}<span style="font-size:13px">${nombre}</span>${extra?`<span style="font-size:11px;color:var(--text3)">(${extra})</span>`:''}${monto?`<span style="margin-left:auto;font-size:12px;color:var(--text3)">${monto}</span>`:''}</div>`;
   }).join('');
-  return `<div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text3);margin-bottom:8px;">${activos.length} persona${activos.length!==1?'s':''} usando este beneficio</div>${items}`;
+  return `<div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text3);margin-bottom:8px;">${activos.length} persona${activos.length!==1?'s':''} usando este beneficio</div>${items}${elegibilidad}`;
+}
+
+// ─── El panorama del Hardware Bonus dentro del modal del beneficio ────────────
+function filaElegibleHardwareHtml(nombre,detalle,color){
+  return `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)">
+    ${avH(nombre)}<span style="font-size:13px">${escaparHtml(nombre)}</span>
+    <span style="margin-left:auto;font-size:11px;color:${color||'var(--text3)'};text-align:right">${detalle}</span>
+  </div>`;
+}
+function tituloGrupoHardwareHtml(texto,cuantos,color){
+  return `<div style="font-size:11px;font-weight:700;text-transform:uppercase;color:${color};margin:18px 0 8px;">${texto} (${cuantos})</div>`;
+}
+function bloqueElegiblesHardwareHtml(r,grupoFiltro,temFiltro){
+  const tope=Number(r?.fields?.Valor)||0;
+  const g=panoramaHardwareBonus({
+    nombreBeneficio:r?.fields?.Beneficio,tope,
+    personas:cachePersonasRaw,asignaciones:cacheBenefAsignados,
+    catalogo:cacheBeneficiosRaw,grupo:grupoFiltro,tem:temFiltro,
+  });
+  let html=`<div style="margin-top:20px;padding-top:16px;border-top:2px solid var(--border)">
+    <div style="font-size:12px;color:var(--text2);line-height:1.5;margin-bottom:4px">
+      Se habilita por tiempo <b>en el nivel</b>: Thunder a los 12 meses, Storm a los 6.
+    </div></div>`;
+  if(g.aplican.length){
+    html+=tituloGrupoHardwareHtml('Ya aplican y no lo recibieron',g.aplican.length,'var(--green)');
+    html+=g.aplican.map(p=>filaElegibleHardwareHtml(p.nombre,
+      `${p.nivel} desde ${fmt(p.desde)} · ${p.meses} meses`,'var(--green)')).join('');
+  }
+  if(g.esperando.length){
+    html+=tituloGrupoHardwareHtml('Todavía no cumplen el tiempo',g.esperando.length,'var(--text3)');
+    html+=g.esperando.map(p=>filaElegibleHardwareHtml(p.nombre,
+      `${p.nivel} desde ${fmt(p.desde)} · aplica ${textoFaltaHardware(p.faltan)}`)).join('');
+  }
+  if(g.sinFecha.length){
+    html+=tituloGrupoHardwareHtml('Sin fecha de cambio de nivel registrada',g.sinFecha.length,'var(--chip-amber-text)');
+    html+=`<div style="font-size:11px;color:var(--text3);margin-bottom:6px">Están en un nivel que lo habilita, pero no hay registro de cuándo llegaron: hay que mirarlo a mano.</div>`;
+    html+=g.sinFecha.map(p=>filaElegibleHardwareHtml(p.nombre,
+      `${p.nivel} · requiere ${p.requisito} meses`,'var(--chip-amber-text)')).join('');
+  }
+  if(g.conSaldo.length){
+    html+=tituloGrupoHardwareHtml('Les queda saldo del tope',g.conSaldo.length,'var(--blue)');
+    html+=g.conSaldo.map(p=>filaElegibleHardwareHtml(p.nombre,
+      `usó $${p.usado.toLocaleString('es-AR')} · le quedan $${p.restante.toLocaleString('es-AR')}`,'var(--blue)')).join('');
+  }
+  if(g.agotaron.length){
+    html+=tituloGrupoHardwareHtml('Agotaron el tope',g.agotaron.length,'var(--text3)');
+    html+=g.agotaron.map(p=>filaElegibleHardwareHtml(p.nombre,
+      `usó $${p.usado.toLocaleString('es-AR')} de $${tope.toLocaleString('es-AR')} · no corresponde darle más`)).join('');
+  }
+  const total=g.aplican.length+g.esperando.length+g.sinFecha.length+g.conSaldo.length+g.agotaron.length;
+  if(!total) html+=`<div style="font-size:12px;color:var(--text3)">Nadie en Thunder o Storm por ahora.</div>`;
+  return html;
 }
 
 // Editar un beneficio ya existente en el catálogo (no una asignación puntual
@@ -1455,6 +1512,23 @@ function actualizarAvisoAmpliacion(){
   const vigente=montoVigenteBenef(activas,nombreBeneficio);
   const nombrePersona=document.getElementById('f-ba-persona')?.value||'esta persona';
   aviso.style.display='block';
+
+  // El Hardware Bonus es un tope de única vez: quien ya lo gastó entero no
+  // tendría que recibir más. El guardado no se bloquea —puede haber una
+  // excepción aprobada— pero el cartel lo dice en vez del genérico "ya tiene
+  // este beneficio", que se lee como un recordatorio y no como un freno.
+  if(esBeneficioOneTime(nombreBeneficio)){
+    const benef=cacheBeneficiosRaw.find(b=>b.fields.Beneficio===nombreBeneficio);
+    const tope=Number(benef?.fields?.Valor)||0;
+    const usado=usadoDelTope(nombrePersona,nombreBeneficio,cacheBenefAsignados,cacheBeneficiosRaw);
+    if(tope&&usado>=tope){
+      aviso.innerHTML=`<div>${textoTopeHardwareAgotado(nombrePersona,usado,tope)}</div>
+        <div class="field-hint" style="margin-top:4px">Si igual corresponde cargarlo, va a quedar por encima del tope.</div>`;
+      actualizarLabelMontoBenef();
+      return;
+    }
+  }
+
   aviso.innerHTML=`
     <div><strong>${nombrePersona}</strong> ya tiene ${nombreBeneficio}${vigente?`: ${textoMontoBenef(vigente,nombreBeneficio)}`:''}${desde?` desde el ${fmt(desde)}`:''}.</div>
     ${admiteAmpliacion(nombreBeneficio)
@@ -1770,4 +1844,127 @@ function renderBenefPersonas(){
       </td>
     </tr>`;
   }).join('');
+}
+
+// ─── HARDWARE BONUS: QUIÉN YA APLICA ──────────────────────────────────────────
+// El Hardware Bonus no se habilita por antigüedad en BEON sino por tiempo EN EL
+// NIVEL: Thunder a los 12 meses en el nivel, Storm a los 6. Los niveles de
+// abajo no lo tienen. Y como es un tope de única vez, quien ya lo gastó entero
+// no vuelve a aplicar.
+//
+// Hasta acá eso había que llevarlo a mano: el Hub mostraba quién TIENE el
+// beneficio, pero no quién ya cumple el tiempo y todavía no lo recibió, que es
+// justamente la lista que hace falta para ir a ofrecerlo.
+const MESES_HARDWARE_POR_NIVEL={Thunder:12,Storm:6};
+
+// Meses cumplidos entre dos fechas ISO. "Cumplidos": del 15 de enero al 14 de
+// julio son 5 meses, no 6 — el mes se cumple el día 15.
+function mesesCumplidos(desde,hasta){
+  const a=String(desde||'').split('-').map(Number);
+  const b=String(hasta||'').split('-').map(Number);
+  if(a.length!==3||b.length!==3||!a[0]||!b[0]||a.some(isNaN)||b.some(isNaN)) return null;
+  let meses=(b[0]-a[0])*12+(b[1]-a[1]);
+  if(b[2]<a[2]) meses--;
+  return meses;
+}
+
+// Desde cuándo está la persona en su nivel actual, según "Historial Loyalty".
+// Devuelve '' si no hay registro, y eso NO se completa con una fecha inventada:
+// el nivel es un campo manual en Personas y el historial solo tiene los cambios
+// que pasaron por el Hub, así que de quien ya estaba en ese nivel desde antes
+// no hay fecha. Decir "no sabemos" es la única respuesta honesta, y esas
+// personas se listan aparte para mirarlas a mano.
+function enNivelDesde(nombre,nivel,historial){
+  const buscado=normalizarNombre(valorVinculado(nombre));
+  const nivelN=normalizarNivel(nivel);
+  if(!buscado) return '';
+  const fechas=(historial||(typeof cacheHistorialLoyaltyRaw!=='undefined'?cacheHistorialLoyaltyRaw:[])||[])
+    .filter(r=>{
+      const f=r?.fields||{};
+      return normalizarNombre(valorVinculado(f.Persona))===buscado
+        &&normalizarNivel(f['Nivel nuevo'])===nivelN;
+    })
+    .map(r=>(r.fields||{}).Fecha||'').filter(Boolean).sort();
+  return fechas[fechas.length-1]||'';
+}
+
+// Cuánto gastó una persona del tope. Cuentan TODAS sus asignaciones de este
+// beneficio, activas o no: el dinero ya se gastó aunque después se marcara
+// inactiva la fila.
+function usadoDelTope(nombrePersona,nombreBeneficio,asignaciones,catalogo){
+  const buscado=normalizarNombre(valorVinculado(nombrePersona));
+  const claveBenef=normalizarBeneficioKey(nombreBeneficio);
+  return (asignaciones||[]).reduce((total,a)=>{
+    const f=a?.fields||{};
+    if(normalizarNombre(valorVinculado(f.Persona))!==buscado) return total;
+    const {benef,nombre}=beneficioDeAsignacion(a,catalogo);
+    if(normalizarBeneficioKey(nombre)!==claveBenef) return total;
+    return total+(Number(f.Monto)||Number(benef?.fields?.Valor)||0);
+  },0);
+}
+
+// El panorama completo, en grupos que dicen cosas distintas:
+//   aplican   — cumplen el tiempo en su nivel y no recibieron nada: a ofrecer
+//   esperando — están en un nivel que lo habilita pero todavía no cumplen
+//   sinFecha  — no hay registro de cuándo llegaron al nivel: revisar a mano
+//   conSaldo  — ya usaron una parte del tope y les queda
+//   agotaron  — gastaron el tope entero: no corresponde darles más
+function panoramaHardwareBonus(opciones){
+  const o=opciones||{};
+  const hoy=o.hoy||new Date().toISOString().slice(0,10);
+  const tope=Number(o.tope)||0;
+  const personas=o.personas||[];
+  const grupos={aplican:[],esperando:[],sinFecha:[],conSaldo:[],agotaron:[]};
+
+  personas.forEach(p=>{
+    const f=p?.fields||{};
+    const nombre=(f.Nombre||'').trim();
+    if(!nombre||!estaEnElEquipo(p)) return;
+    if(o.grupo==='Engineers'||o.grupo==='Core Team'){
+      if(getRolGroup(f['Rol en empresa']||'')!==o.grupo) return;
+    }
+    if(o.tem&&(f.Manager||'')!==o.tem) return;
+
+    const nivel=normalizarNivel(f['Nivel Loyalty']);
+    const usado=usadoDelTope(nombre,o.nombreBeneficio,o.asignaciones,o.catalogo);
+    if(usado>0){
+      const fila={nombre,nivel,usado,restante:Math.max(tope-usado,0)};
+      if(tope&&usado>=tope) grupos.agotaron.push(fila);
+      else grupos.conSaldo.push(fila);
+      return;
+    }
+
+    const requisito=MESES_HARDWARE_POR_NIVEL[nivel];
+    if(!requisito) return;   // su nivel todavía no habilita el beneficio
+    const desde=enNivelDesde(nombre,nivel,o.historial);
+    if(!desde){ grupos.sinFecha.push({nombre,nivel,requisito}); return; }
+    const meses=mesesCumplidos(desde,hoy);
+    if(meses==null){ grupos.sinFecha.push({nombre,nivel,requisito}); return; }
+    if(meses>=requisito) grupos.aplican.push({nombre,nivel,desde,meses,requisito});
+    else grupos.esperando.push({nombre,nivel,desde,meses,requisito,faltan:requisito-meses});
+  });
+
+  // Los que esperaron más tiempo primero: son los que hace más que corresponde
+  // ofrecérselo. Los que están por cumplir, de más cerca a más lejos.
+  grupos.aplican.sort((a,b)=>(a.desde||'').localeCompare(b.desde||''));
+  grupos.esperando.sort((a,b)=>a.faltan-b.faltan||a.nombre.localeCompare(b.nombre));
+  grupos.sinFecha.sort((a,b)=>a.nombre.localeCompare(b.nombre));
+  grupos.conSaldo.sort((a,b)=>b.restante-a.restante);
+  grupos.agotaron.sort((a,b)=>a.nombre.localeCompare(b.nombre));
+  return grupos;
+}
+
+// Cuánto falta, en palabras. "en 1 mes" se lee mejor que "faltan 1 meses".
+function textoFaltaHardware(faltan){
+  if(faltan<=0) return 'ya cumple';
+  return faltan===1?'en 1 mes':`en ${faltan} meses`;
+}
+
+// El aviso al asignar: quien ya gastó el tope entero no tendría que recibir
+// más. No se bloquea el guardado —puede haber una excepción aprobada— pero el
+// cartel lo dice fuerte, en vez del genérico "ya tiene este beneficio".
+function textoTopeHardwareAgotado(nombrePersona,usado,tope){
+  const u=`$${Number(usado).toLocaleString('es-AR')}`;
+  const t=`$${Number(tope).toLocaleString('es-AR')}`;
+  return `<strong>${nombrePersona}</strong> ya usó ${u} de ${t}: agotó el tope del Hardware Bonus.`;
 }

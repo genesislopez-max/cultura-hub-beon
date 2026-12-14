@@ -434,6 +434,35 @@ function closeGDModal(){
   gdModalId=null;
 }
 
+// ─── AVISO A SLACK AL SOLICITAR LA REVIEW ────────────────────────────────────
+// Marcar una review como solicitada se puede hacer de dos formas —el botón de
+// la fila, que usa la fecha de hoy, y el modal, donde se elige la fecha—, así
+// que el aviso vive en un solo lugar: si cada camino armara el suyo,
+// terminarían diciendo cosas distintas sobre el mismo hecho.
+//
+// Va a su propio canal ("glassdoor"), que se configura con la variable
+// SLACK_WEBHOOK_GLASSDOOR en Vercel. Sin esa variable el mensaje no se pierde:
+// cae en el canal general con un aviso que dice qué falta configurar.
+
+// El texto del mensaje. Aparte del envío para poder probarlo sin red.
+function textoSlackGlassdoorSolicitada(fields,fechaSolicitada){
+  const nombre=nombreDeEventoGD(fields)||'Alguien';
+  const tem=managerDeEventoGD(fields);
+  const prevista=fields?.Fecha||'';
+  const lineas=[`📝 *Glassdoor review solicitada*`,
+    `*${nombre}*${tem?` · TEM: ${tem}`:''}`];
+  // La fecha prevista es el dato que dice si se pidió a tiempo o tarde, que es
+  // justamente lo que el canal necesita ver de un vistazo.
+  lineas.push(`Solicitada el ${fmt(fechaSolicitada)}`+
+    (prevista?` · estaba prevista para el ${fmt(prevista)}`:''));
+  return lineas.join('\n');
+}
+
+function avisarGlassdoorSolicitada(rec,fechaSolicitada){
+  if(!rec) return;
+  sendSlack(textoSlackGlassdoorSolicitada(rec.fields||{},fechaSolicitada),'glassdoor');
+}
+
 async function guardarFechaGD(){
   const fecha=document.getElementById('gd-modal-fecha')?.value;
   if(!fecha||!gdModalId){ toast('Ingresá una fecha',true); return; }
@@ -445,6 +474,9 @@ async function guardarFechaGD(){
   }
   // Actualizar cache local
   const rec=cacheGDRecs.find(r=>r.id===gdModalId);
+  // El aviso sale DESPUÉS de que Airtable confirmó: anunciar en Slack algo que
+  // no se guardó es peor que no anunciarlo.
+  avisarGlassdoorSolicitada(rec,fecha);
   if(rec){ rec.fields.Estado='Completado'; rec.fields['Fecha solicitada']=fecha; }
   document.getElementById('gd-modal-fecha-actual').textContent=`Ya registrada: ${fmt(fecha)}`;
   toast('✅ Fecha guardada correctamente');
@@ -462,6 +494,7 @@ async function marcarGDSolicitada(id){
   }
   // Actualizar cache local — marcar visualmente como Solicitada
   const rec=cacheGDRecs.find(r=>r.id===id);
+  avisarGlassdoorSolicitada(rec,hoy);
   if(rec){ rec.fields.Estado='Completado'; rec.fields['Fecha solicitada']=hoy; }
   toast('✅ Glassdoor review marcada como solicitada');
   filtrarGD();

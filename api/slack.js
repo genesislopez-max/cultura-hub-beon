@@ -49,14 +49,40 @@ module.exports=async(req,res)=>{
   });
   const canalPedido=req.body?.canal;
   const variableDelCanal=CANALES_SIN_FALLBACK[canalPedido];
+
+  // ─── Bot token para los canales privados ───────────────────────────────────
+  // Un Incoming Webhook se crea eligiendo el canal de un desplegable, y ese
+  // desplegable no ofreció el canal privado de Glassdoor en este workspace
+  // (invitar la app al canal no alcanza: el selector depende de permisos de la
+  // instalación de la app, no de que la app esté en el canal).
+  //
+  // chat.postMessage sí puede: postea donde la app esté invitada, nombrando el
+  // canal por su ID. Se usa SOLO para los canales sin fallback —los privados—,
+  // así que el resto del Hub sigue mandando por webhook y no cambia nada.
+  const CANAL_ID_POR_CANAL=Object.assign(Object.create(null),{
+    glassdoor:process.env.SLACK_GLASSDOOR_CHANNEL_ID,
+  });
+  const botToken=process.env.SLACK_BOT_TOKEN;
+  const canalId=CANAL_ID_POR_CANAL[canalPedido];
+  const usaBot=!!(variableDelCanal&&botToken&&canalId);
+
   const webhook=WEBHOOKS[canalPedido]||(variableDelCanal?null:WEBHOOKS.general);
-  if(!webhook&&variableDelCanal){
+  if(!usaBot&&!webhook&&variableDelCanal){
     // 200 y no error: el Hub no falló, falta configurar algo. El cliente lo
     // usa para avisarle a quien hizo la acción, en vez de callarse.
-    res.status(200).json({skipped:true,motivo:'sin_webhook',variable:variableDelCanal});
+    //
+    // Se dice QUÉ falta, que con dos formas posibles de configurarlo es la
+    // diferencia entre arreglarlo y adivinar.
+    const faltan=[];
+    if(!botToken) faltan.push('SLACK_BOT_TOKEN');
+    if(!canalId) faltan.push('SLACK_GLASSDOOR_CHANNEL_ID');
+    res.status(200).json({skipped:true,motivo:'sin_webhook',
+      variable:faltan.join(' y ')||variableDelCanal});
     return;
   }
-  if(!webhook){
+  // usaBot también cuenta como "hay por dónde mandarlo": sin esto, un canal
+  // que se postea con bot token y no tiene webhook se cortaba acá.
+  if(!usaBot&&!webhook){
     res.status(200).json({skipped:true}); // Slack es opcional, igual que antes
     return;
   }
@@ -77,6 +103,26 @@ module.exports=async(req,res)=>{
     :'');
 
   try{
+    if(usaBot){
+      const r=await fetch('https://slack.com/api/chat.postMessage',{
+        method:'POST',
+        headers:{'Content-Type':'application/json; charset=utf-8',
+          'Authorization':`Bearer ${botToken}`},
+        body:JSON.stringify({channel:canalId,text:texto}),
+      });
+      // chat.postMessage responde 200 aunque falle: el error viene adentro del
+      // cuerpo. Sin mirarlo, un "not_in_channel" o un token vencido se leerían
+      // como envío exitoso y el aviso se perdería en silencio.
+      const data=await r.json().catch(()=>({}));
+      if(!data.ok){
+        // data.error es un código de Slack ("not_in_channel", "invalid_auth"):
+        // dice qué pasa y no incluye el token ni el contenido del mensaje.
+        res.status(502).json({error:{message:`Slack rechazó el mensaje: ${data.error||'sin detalle'}`}});
+        return;
+      }
+      res.status(200).json({ok:true});
+      return;
+    }
     await fetch(webhook,{
       method:'POST',
       headers:{'Content-Type':'application/json'},

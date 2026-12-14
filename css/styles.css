@@ -562,7 +562,11 @@ textarea.field-input{resize:vertical;min-height:80px;}
 /* Aviso de "esta persona ya tiene este beneficio" en el form de asignar
    (ver actualizarAvisoAmpliacion en js/beneficios.js). */
 .benef-ya-tiene{background:var(--tinte-amber-icon);border:1px solid var(--amber);border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:12.5px;line-height:1.5;color:var(--text2);}
-.benef-curso-cargar{background:none;border:none;padding:0;font:inherit;color:var(--blue);cursor:pointer;text-decoration:underline;text-underline-offset:2px;}
+.benef-curso-cargar{background:none;border:none;padding:0;font:inherit;color:var(--blue);cursor:pointer;text-decoration:underline;text-underline-offset:2px;text-align:left;}
+/* Dentro de un grupo este botón ES el título de la fila, y el título es un
+   flex: sin esto el botón se encoge, el texto se parte en dos líneas y queda
+   centrado, desalineado de los títulos de las filas vecinas. */
+.bp-detalle-row-title .benef-curso-cargar{white-space:nowrap;flex-shrink:0;}
 .benef-curso-input{flex:1;min-width:0;font:inherit;padding:2px 6px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);}
 .benef-curso-ok{background:none;border:1px solid var(--blue);border-radius:6px;padding:1px 8px;font:inherit;font-weight:600;color:var(--blue);cursor:pointer;}
 .benef-curso-cancelar{background:none;border:none;padding:0 2px;font-size:15px;line-height:1;color:var(--text3);cursor:pointer;}

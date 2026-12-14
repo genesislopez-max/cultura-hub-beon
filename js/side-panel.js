@@ -322,7 +322,18 @@ async function verBenefPersona(nombre, grupo, nivel){
       // curso y otro sin— y no se notaba que a ese registro le faltaba el dato.
       const usaCurso=esBeneficioUdemy(bNombre);
       const curso=(r.fields.Curso||'').trim();
-      const titulo=dentroDeGrupo?(curso||bNombre):bNombre;
+      // Dentro de un grupo el encabezado ya dice el beneficio, así que el
+      // título de cada fila es el curso. Antes el curso iba de título Y se
+      // repetía en la línea de abajo, y la fila a la que le faltaba el nombre
+      // se titulaba con el beneficio: tres formas distintas de la misma fila.
+      //
+      // Ahora el curso aparece UNA sola vez —de título adentro del grupo, en
+      // su línea cuando la asignación va suelta— y en los dos casos se puede
+      // cargar desde donde esté, porque el id del editor inline va con él.
+      const cursoEnTitulo=usaCurso&&dentroDeGrupo;
+      const titulo=cursoEnTitulo
+        ?`<span id="curso-linea-${r.id}"${curso?'':' style="color:var(--text3);font-weight:500"'}>${contenidoCursoLinea(r.id,curso)}</span>`
+        :(dentroDeGrupo?(curso||bNombre):bNombre);
       // En credenciales el costo es uno solo aunque haya varias asignaciones:
       // repetirlo en cada fila del grupo hacía leer un gasto por cada vez que
       // se recompartieron. Va una sola vez, en el encabezado.
@@ -338,7 +349,9 @@ async function verBenefPersona(nombre, grupo, nivel){
         :periodoBenefAsignado(r.fields,bNombre,fin);
       // El link se muestra en los beneficios que lo usan (Blogpost, Udemy):
       // el punto de tenerlo cargado es poder ir a la publicación desde acá.
-      const link=esBeneficioConLink(bNombre)?linkBenefAsignado(r.fields,bNombre):'';
+      const link=esBeneficioConLink(bNombre)
+        ?(linkBenefAsignado(r.fields,bNombre)||faltaLinkBenefHtml(bNombre))
+        :'';
       const asistencia=asistenciaBenefAsignado(r.fields);
       // El comentario se muestra en la fila y no solo dentro del modal de
       // edición: el sentido de cargarlo es que se vea de un vistazo junto al
@@ -349,7 +362,7 @@ async function verBenefPersona(nombre, grupo, nivel){
         <div class="bp-detalle-row-mid">
           <div class="bp-detalle-row-title">${titulo}${valor?`<span class="bp-detalle-row-amount">${valor}</span>`:''}</div>
           <div class="bp-detalle-row-sub">${fechaLabel}${asistencia?` · <span title="Asistencia registrada">📊 ${asistencia}</span>`:''}</div>
-          ${usaCurso||curso?`<div class="bp-detalle-row-coment" id="curso-linea-${r.id}"${curso?'':' style="color:var(--text3)"'}>${contenidoCursoLinea(r.id,curso)}</div>`:''}
+          ${(usaCurso||curso)&&!cursoEnTitulo?`<div class="bp-detalle-row-coment" id="curso-linea-${r.id}"${curso?'':' style="color:var(--text3)"'}>${contenidoCursoLinea(r.id,curso)}</div>`:''}
           ${comentario?`<div class="bp-detalle-row-coment"><i class="ti ti-message-2"></i><span>${comentario}</span></div>`:''}
           ${link}
         </div>
@@ -947,6 +960,17 @@ async function guardarCursoInline(id){
 // existe.
 function textoLinkBenefAsignado(nombreBeneficio){
   return esBeneficioUdemy(nombreBeneficio)?'Ver curso':'Ver publicación';
+}
+
+// Un curso de Udemy sin link cargado dejaba la fila con un hueco donde las
+// demás tienen el acceso al curso, y eso se leía como "este no tiene" en vez
+// de "falta cargarlo". Se dice que falta, igual que con el nombre del curso.
+//
+// Solo en Udemy: es el beneficio donde el link es parte de lo que se espera
+// que esté cargado, y es de lo que se pidió estandarizar.
+function faltaLinkBenefHtml(nombreBeneficio){
+  if(!esBeneficioUdemy(nombreBeneficio)) return '';
+  return `<span class="bp-detalle-row-link" style="color:var(--text3)" title="Falta cargar el link del curso"><i class="ti ti-link-off"></i>Sin link al curso</span>`;
 }
 
 // Link de un beneficio asignado, listo para poner en la fila. Solo se acepta

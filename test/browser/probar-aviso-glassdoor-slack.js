@@ -33,7 +33,9 @@ function tablas(){
 
 // camino: 'boton' marca desde la fila, 'modal' guarda una fecha elegida.
 // fallaAirtable: el PATCH devuelve error, para ver que NO se avise.
-async function correr({camino,fallaAirtable}){
+// sinWebhook: el servidor responde como cuando falta SLACK_WEBHOOK_GLASSDOOR
+//   (el canal es privado, así que no manda el mensaje a ningún otro lado).
+async function correr({camino,fallaAirtable,sinWebhook}){
   const T=tablas();
   const slack=[];
   const browser=await lanzar();
@@ -42,7 +44,10 @@ async function correr({camino,fallaAirtable}){
     const q=route.request(),u=decodeURIComponent(q.url());
     if(u.includes('/api/slack')){
       slack.push(JSON.parse(q.postData()||'{}'));
-      return route.fulfill({status:200,contentType:'application/json',body:'{"ok":true}'});
+      return route.fulfill({status:200,contentType:'application/json',
+        body:sinWebhook
+          ?'{"skipped":true,"motivo":"sin_webhook","variable":"SLACK_WEBHOOK_GLASSDOOR"}'
+          :'{"ok":true}'});
     }
     const path=(u.match(/path=([^&]+)/)||[])[1]||'';
     const [tabla,recId]=path.split('/');
@@ -83,7 +88,9 @@ async function correr({camino,fallaAirtable}){
       await guardarFechaGD();
       await esperar(900);
     }
-    return {};
+    const t=document.getElementById('toast');
+    return {toast:(t?.textContent||'').replace(/\s+/g,' ').trim(),
+      toastRojo:/red/.test(t?.style?.background||'')};
   },{camino});
 
   await browser.close();
@@ -130,7 +137,25 @@ async function correr({camino,fallaAirtable}){
   console.log('   a Slack:',JSON.stringify(f.slack));
   if(f.slack.length) fallas.push('avisó a Slack algo que no se llegó a guardar: '+JSON.stringify(f.slack));
 
+  // ── 4 · Sin la variable configurada: el canal es privado, así que el
+  //        mensaje no va a ningún otro lado — y el Hub lo dice en vez de
+  //        callárselo, que si no la review queda marcada y nadie se entera.
+  const s=await correr({camino:'boton',sinWebhook:true});
+  console.log('\n── Sin SLACK_WEBHOOK_GLASSDOOR configurada ──');
+  console.log('   toast:',s.toast);
+  if(!/marcada como solicitada/.test(s.toast||''))
+    fallas.push('se perdió la confirmación de que la review quedó marcada: '+s.toast);
+  if(!/no se avisó a Slack/.test(s.toast||''))
+    fallas.push('no se dice que el aviso no salió: '+s.toast);
+  if(!/SLACK_WEBHOOK_GLASSDOOR/.test(s.toast||''))
+    fallas.push('no se dice qué variable falta: '+s.toast);
+  if(!s.toastRojo) fallas.push('el aviso de que algo quedó sin hacer no se destaca');
+
+  // Y con todo bien configurado, ese aviso no aparece
+  if(/no se avisó a Slack/.test(b.toast||''))
+    fallas.push('aparece el aviso de configuración cuando el mensaje sí salió: '+b.toast);
+
   console.log(fallas.length?'\n❌ '+fallas.join('\n❌ ')
-    :'\n✅ Las dos formas de marcarla avisan al canal de Glassdoor, dicen lo mismo, y no se avisa si el guardado falló');
+    :'\n✅ Las dos formas avisan al canal privado y dicen lo mismo; no se avisa si el guardado falló, y si falta el webhook no se manda a otro canal: se dice');
   process.exit(fallas.length?1:0);
 })();

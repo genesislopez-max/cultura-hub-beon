@@ -1,11 +1,16 @@
-// `canal` es opcional: 'general' (default) o 'feedback'. El server lo mapea
+// `canal` es opcional: 'general' (default), 'feedback' o 'glassdoor'. El server lo mapea
 // contra una lista fija de webhooks (ver api/slack.js), así que acá solo se
 // pasa la etiqueta. Nunca tira: un aviso de Slack no debe hacer fallar el
 // guardado que lo disparó.
+// Devuelve lo que respondió el proxy, o null si ni siquiera se pudo preguntar.
+// Casi todos los avisos lo ignoran —son informativos y no vale frenar nada por
+// ellos—, pero los que van a un canal privado necesitan saber si salió: ahí no
+// hay fallback a otro canal, así que un "no se mandó" tiene que poder contarse.
 async function sendSlack(text,canal){
   try{
-    await fetch('/api/slack',{method:'POST',headers:authHeaders(),body:JSON.stringify({text,canal:canal||'general'})});
-  }catch(e){console.error('Slack error:',e.message);}
+    const r=await fetch('/api/slack',{method:'POST',headers:authHeaders(),body:JSON.stringify({text,canal:canal||'general'})});
+    return await r.json().catch(()=>({}));
+  }catch(e){console.error('Slack error:',e.message);return null;}
 }
 // ─── AIRTABLE ────────────────────────────────────────────────────────────────
 // Todas las llamadas van a nuestro proxy serverless (/api/airtable), que

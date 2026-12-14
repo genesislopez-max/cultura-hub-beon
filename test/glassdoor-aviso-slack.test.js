@@ -95,18 +95,34 @@ test('el canal "glassdoor" usa su propia variable cuando está configurada',asyn
   assert.equal(enviados[0].body.text,'review solicitada');
 });
 
-test('sin esa variable cae en el general, y el mensaje dice qué falta',async()=>{
-  const {enviados}=await postSlack({text:'review solicitada',canal:'glassdoor'},
+// El canal de Glassdoor es PRIVADO. El fallback al general existe para no
+// perder un aviso, pero mandar a otro canal el contenido de uno privado es
+// exactamente lo que no hay que hacer: son nombres de personas y su TEM.
+test('sin esa variable NO se manda a ningún lado',async()=>{
+  const {res,enviados}=await postSlack({text:'review solicitada de Ana Perez',canal:'glassdoor'},
     {SLACK_WEBHOOK:'https://hooks.slack.test/general'});
-  assert.equal(enviados[0].url,'https://hooks.slack.test/general');
-  assert.match(enviados[0].body.text,/review solicitada/);        // el aviso no se pierde
-  assert.match(enviados[0].body.text,/SLACK_WEBHOOK_GLASSDOOR/);  // y dice qué configurar
+  assert.equal(enviados.length,0,'no tendría que haber salido ningún mensaje');
+  assert.equal(res.statusCode,200);          // el Hub no falló: falta configurar algo
+  assert.equal(res.body.skipped,true);
+  assert.equal(res.body.motivo,'sin_webhook');
 });
 
-test('el aviso nombra la variable pero nunca filtra el webhook',async()=>{
-  const {enviados}=await postSlack({text:'review solicitada',canal:'glassdoor'},
+test('y se dice qué variable falta, para que no sea un silencio',async()=>{
+  const {res}=await postSlack({text:'review solicitada',canal:'glassdoor'},
+    {SLACK_WEBHOOK:'https://hooks.slack.test/general'});
+  assert.equal(res.body.variable,'SLACK_WEBHOOK_GLASSDOOR');
+});
+
+test('tampoco se manda si no hay ningún webhook configurado',async()=>{
+  const {res,enviados}=await postSlack({text:'review solicitada',canal:'glassdoor'},{});
+  assert.equal(enviados.length,0);
+  assert.equal(res.body.skipped,true);
+});
+
+test('la respuesta nunca incluye el valor de un webhook',async()=>{
+  const {res}=await postSlack({text:'review solicitada',canal:'glassdoor'},
     {SLACK_WEBHOOK:'https://hooks.slack.test/general-secreto'});
-  assert.doesNotMatch(enviados[0].body.text,/hooks\.slack\.test/);
+  assert.doesNotMatch(JSON.stringify(res.body),/hooks\.slack\.test/);
 });
 
 test('el canal de feedback sigue funcionando igual que antes',async()=>{

@@ -458,9 +458,16 @@ function textoSlackGlassdoorSolicitada(fields,fechaSolicitada){
   return lineas.join('\n');
 }
 
-function avisarGlassdoorSolicitada(rec,fechaSolicitada){
-  if(!rec) return;
-  sendSlack(textoSlackGlassdoorSolicitada(rec.fields||{},fechaSolicitada),'glassdoor');
+// El canal de Glassdoor es privado, así que NO tiene fallback: si falta la
+// variable, el servidor no manda el mensaje a ningún otro lado. Pero entonces
+// el aviso no salió y nadie se enteraría, así que se devuelve un texto para
+// pegarle al toast de la acción — un segundo toast pisaría al primero.
+async function avisarGlassdoorSolicitada(rec,fechaSolicitada){
+  if(!rec) return '';
+  const r=await sendSlack(textoSlackGlassdoorSolicitada(rec.fields||{},fechaSolicitada),'glassdoor');
+  return r&&r.skipped&&r.motivo==='sin_webhook'
+    ? ` · ⚠️ no se avisó a Slack: falta configurar ${r.variable||'el webhook del canal'} en Vercel`
+    : '';
 }
 
 async function guardarFechaGD(){
@@ -476,10 +483,10 @@ async function guardarFechaGD(){
   const rec=cacheGDRecs.find(r=>r.id===gdModalId);
   // El aviso sale DESPUÉS de que Airtable confirmó: anunciar en Slack algo que
   // no se guardó es peor que no anunciarlo.
-  avisarGlassdoorSolicitada(rec,fecha);
+  const avisoSlack=await avisarGlassdoorSolicitada(rec,fecha);
   if(rec){ rec.fields.Estado='Completado'; rec.fields['Fecha solicitada']=fecha; }
   document.getElementById('gd-modal-fecha-actual').textContent=`Ya registrada: ${fmt(fecha)}`;
-  toast('✅ Fecha guardada correctamente');
+  toast('✅ Fecha guardada correctamente'+avisoSlack,!!avisoSlack);
   filtrarGD();
 }
 
@@ -494,9 +501,9 @@ async function marcarGDSolicitada(id){
   }
   // Actualizar cache local — marcar visualmente como Solicitada
   const rec=cacheGDRecs.find(r=>r.id===id);
-  avisarGlassdoorSolicitada(rec,hoy);
+  const avisoSlack=await avisarGlassdoorSolicitada(rec,hoy);
   if(rec){ rec.fields.Estado='Completado'; rec.fields['Fecha solicitada']=hoy; }
-  toast('✅ Glassdoor review marcada como solicitada');
+  toast('✅ Glassdoor review marcada como solicitada'+avisoSlack,!!avisoSlack);
   filtrarGD();
 }
 

@@ -29,11 +29,33 @@ module.exports=async(req,res)=>{
     // es quien lo resuelve; si SLACK_WEBHOOK_FEEDBACK no está configurada, cae
     // en el general para no perder el aviso.
     feedback:process.env.SLACK_WEBHOOK_FEEDBACK||process.env.SLACK_WEBHOOK,
-    // Las Glassdoor reviews solicitadas van al canal que sigue ese proceso.
-    // Mismo fallback: sin SLACK_WEBHOOK_GLASSDOOR, al general.
-    glassdoor:process.env.SLACK_WEBHOOK_GLASSDOOR||process.env.SLACK_WEBHOOK,
+    // Las Glassdoor reviews solicitadas van al canal que sigue ese proceso,
+    // que es PRIVADO. Por eso no tiene fallback (ver CANALES_SIN_FALLBACK).
+    glassdoor:process.env.SLACK_WEBHOOK_GLASSDOOR,
   });
-  const webhook=WEBHOOKS[req.body?.canal]||WEBHOOKS.general;
+
+  // Canales cuyo contenido no puede terminar en otro lado si falta la
+  // configuración. El fallback al general existe para no perder un aviso, y
+  // para #it-culture-hub eso está bien: es un canal del equipo y el contenido
+  // es feedback sobre el Hub. Pero un canal privado es privado por algo: ahí
+  // mandar el mensaje "a otro lado para no perderlo" es exactamente lo que no
+  // hay que hacer. Si falta la variable, no se manda — y se dice.
+  //
+  // El valor es el nombre de su variable, para poder decir cuál falta sin
+  // escribirlo a mano acá abajo: si mañana hay un segundo canal privado,
+  // agregarlo a este mapa alcanza y el mensaje nombra la variable correcta.
+  const CANALES_SIN_FALLBACK=Object.assign(Object.create(null),{
+    glassdoor:'SLACK_WEBHOOK_GLASSDOOR',
+  });
+  const canalPedido=req.body?.canal;
+  const variableDelCanal=CANALES_SIN_FALLBACK[canalPedido];
+  const webhook=WEBHOOKS[canalPedido]||(variableDelCanal?null:WEBHOOKS.general);
+  if(!webhook&&variableDelCanal){
+    // 200 y no error: el Hub no falló, falta configurar algo. El cliente lo
+    // usa para avisarle a quien hizo la acción, en vez de callarse.
+    res.status(200).json({skipped:true,motivo:'sin_webhook',variable:variableDelCanal});
+    return;
+  }
   if(!webhook){
     res.status(200).json({skipped:true}); // Slack es opcional, igual que antes
     return;
@@ -46,9 +68,8 @@ module.exports=async(req,res)=>{
   // elige una entrada de este mapa, nunca arma el nombre.
   const AVISO_FALLBACK=Object.assign(Object.create(null),{
     feedback:{env:'SLACK_WEBHOOK_FEEDBACK',destino:'#it-culture-hub'},
-    glassdoor:{env:'SLACK_WEBHOOK_GLASSDOOR',destino:'el canal de Glassdoor'},
   });
-  const canal=req.body?.canal;
+  const canal=canalPedido;
   const aviso=AVISO_FALLBACK[canal];
   const cayoEnGeneral=!!aviso&&!process.env[aviso.env];
   const texto=(req.body?.text||'')+(cayoEnGeneral

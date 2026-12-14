@@ -126,10 +126,13 @@ test('Udemy matchea aunque el registro diga "Udemy Courses"', ()=>{
 });
 
 // ─── Fecha de cada registro ───────────────────────────────────────────────────
-test('Certifications dice "Solicitado el" y no "Activo desde"', ()=>{
+// Courses/Certifications es un tope anual que se gasta por uso, así que la
+// fecha dice cuándo se usó. Decía "Solicitado el"; se unificó con la sección
+// Certifications Sponsorship de la card, que es donde se ven hoy.
+test('Certifications dice "Utilizado el" y no "Activo desde"', ()=>{
   const ctx=ctxBenef();
   const t=ctx.periodoBenefAsignado({Estado:'Activo','Fecha activación':'2025-03-01'},'Courses/Certifications');
-  assert.match(t,/^Solicitado el /);
+  assert.match(t,/^Utilizado el /);
   assert.doesNotMatch(t,/Activo desde/);
 });
 
@@ -188,9 +191,9 @@ test('en un puntual, la fecha del hecho no cambia — pero se dice desde cuándo
   const conSalida=ctx.periodoBenefAsignado({Estado:'Activo','Fecha activación':'2024-05-10'},'Courses/Certifications','2025-06-30');
   const sinSalida=ctx.periodoBenefAsignado({Estado:'Activo','Fecha activación':'2024-05-10'},'Courses/Certifications','');
   // El hecho ya ocurrió y su fecha es la misma en los dos casos: el curso se
-  // solicitó ese día, se haya ido la persona o no.
-  assert.match(sinSalida,/^Solicitado el 10 de may de 2024$/);
-  assert.match(conSalida,/^Solicitado el 10 de may de 2024 · /);
+  // usó ese día, se haya ido la persona o no.
+  assert.match(sinSalida,/^Utilizado el 10 de may de 2024$/);
+  assert.match(conSalida,/^Utilizado el 10 de may de 2024 · /);
   // Pero si la persona dejó BEON, el badge dice "Inactivo": la fila tiene que
   // explicar desde cuándo, o se lee como algo vigente al lado de un badge que
   // dice lo contrario.

@@ -683,6 +683,12 @@ textarea.field-input{resize:vertical;min-height:80px;}
 .et-name{font-size:14px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;}
 .et-name:hover{text-decoration:underline;}
 .et-email{font-size:12px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* La celda de Rol lleva el rol en empresa y, al lado, uno o más roles
+   técnicos. Antes los badges iban sueltos con un margin horizontal: cuando la
+   columna se angosta y bajan de línea, ese margin no separa nada y las
+   cápsulas quedan pegadas una encima de otra. Con flex-wrap + gap la
+   separación es la misma estén en una línea o en varias. */
+.et-rol-cell{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;}
 .et-proj-cell{display:flex;align-items:center;gap:9px;min-width:0;}
 .et-proj-chip{flex:none;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-size:10px;font-weight:800;color:#fff;}
 .et-proj-name{font-size:13px;color:var(--text);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}

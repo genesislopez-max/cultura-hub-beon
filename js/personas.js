@@ -135,7 +135,7 @@ function personaRowHtml(r, rolBadgeHtml, celdaExtra){
         <div class="et-email">${f.Mail||'—'}</div>
       </div>
     </div>
-    <div>${rolBadgeHtml}</div>
+    <div class="et-rol-cell">${rolBadgeHtml}</div>
     ${celdaExtra||''}
     <div>${nivelBadgeHtmlEng(r.id, nivel)}</div>
     <div class="et-proj-cell">${proyecto
@@ -159,7 +159,7 @@ function rowHtmlEng(r){
   }
   // Uno por badge: con dos o tres roles, un solo chip con todo adentro se
   // vuelve ilegible y además no se distingue de un rol que se llame así.
-  return personaRowHtml(r, tec.map(t=>`<span class="badge badge-blue" style="margin-right:3px" title="Rol técnico"><i class="ti ti-code"></i>${t}</span>`).join(''));
+  return personaRowHtml(r, tec.map(t=>`<span class="badge badge-blue" title="Rol técnico"><i class="ti ti-code"></i>${t}</span>`).join(''));
 }
 // En Core Team el rol en empresa sí distingue (Manager, Lead, TEM…), así que
 // se queda, y el rol técnico se suma al lado cuando la persona tiene uno.
@@ -171,7 +171,7 @@ function rowHtmlCore(r){
   const celdaArea=`<div class="et-area-cell">${area
     ?`<span class="badge badge-gray"><i class="ti ti-users-group"></i>${area}</span>`
     :'<span style="color:var(--text3);font-size:12px">—</span>'}</div>`;
-  return personaRowHtml(r, badgeRol+tec.map(t=>`<span class="badge badge-blue" style="margin-left:4px" title="Rol técnico"><i class="ti ti-code"></i>${t}</span>`).join(''), celdaArea);
+  return personaRowHtml(r, badgeRol+tec.map(t=>`<span class="badge badge-blue" title="Rol técnico"><i class="ti ti-code"></i>${t}</span>`).join(''), celdaArea);
 }
 
 // Ficha completa de la persona — se abre al clickear el nombre en la tabla,

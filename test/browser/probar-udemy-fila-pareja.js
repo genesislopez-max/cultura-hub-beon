@@ -2,7 +2,7 @@
 //
 // Antes cada una salía distinta según qué datos tuviera cargados: dentro de un
 // grupo el curso iba de título Y se repetía en la línea de abajo, y la fila a
-// la que le faltaba el nombre se titulaba con el beneficio ("Udemy Courses")
+// la que le faltaba el nombre se titulaba con el beneficio ("Udemy")
 // mientras sus vecinas se titulaban con el curso. Tres formas de la misma fila.
 //
 // Lo que se verifica: que el curso aparezca UNA sola vez, que las tres cosas
@@ -16,7 +16,7 @@ const A=new Date().getFullYear();
 const PERSONAS=[{id:'p1',fields:{Nombre:'Ana Perez','Rol en empresa':'Engineer',
   'Fecha de ingreso':`${A-2}-01-01`,'Nivel Loyalty':'Ray',Mail:'ana@beon.tech'}}];
 const BENEFICIOS=[
-  {id:'b1',fields:{Beneficio:'Udemy Courses',Valor:50,Categoría:'Aprendizaje',Grupo:'Engineers'}},
+  {id:'b1',fields:{Beneficio:'Udemy',Valor:50,Categoría:'Aprendizaje',Grupo:'Engineers'}},
   {id:'b2',fields:{Beneficio:'Blogpost',Valor:100,Categoría:'Aprendizaje',Grupo:'Engineers'}},
   {id:'b3',fields:{Beneficio:'Terapia',Valor:600,Categoría:'Bienestar',Grupo:'Engineers'}},
 ];
@@ -25,15 +25,15 @@ const asig=(id,benef,extra)=>({id,fields:{Persona:'Ana Perez',Beneficio:benef,Es
 
 // Cuatro de Udemy: se agrupan, y entre ellas falta un dato distinto cada vez.
 const VARIAS=[
-  asig('u1','Udemy Courses',{Curso:'Kubernetes CKAD',Link:'https://udemy.com/ckad',Monto:50}),
-  asig('u2','Udemy Courses',{Link:'https://udemy.com/x',Monto:40}),              // sin nombre
-  asig('u3','Udemy Courses',{Curso:'Terraform Deep Dive',Monto:30}),             // sin link
-  asig('u4','Udemy Courses',{Curso:'Go Avanzado',Link:'https://udemy.com/go'}),  // sin monto
+  asig('u1','Udemy',{Curso:'Kubernetes CKAD',Link:'https://udemy.com/ckad',Monto:50}),
+  asig('u2','Udemy',{Link:'https://udemy.com/x',Monto:40}),              // sin nombre
+  asig('u3','Udemy',{Curso:'Terraform Deep Dive',Monto:30}),             // sin link
+  asig('u4','Udemy',{Curso:'Go Avanzado',Link:'https://udemy.com/go'}),  // sin monto
   asig('bp1','Blogpost',{Link:'https://blog.beon.tech/post',Monto:100}),
   asig('t1','Terapia',{Monto:600}),
 ];
 // Una sola de Udemy: no se agrupa, así que la fila va suelta.
-const UNA=[asig('u1','Udemy Courses',{Curso:'Kubernetes CKAD',Link:'https://udemy.com/ckad',Monto:50})];
+const UNA=[asig('u1','Udemy',{Curso:'Kubernetes CKAD',Link:'https://udemy.com/ckad',Monto:50})];
 
 function tablas(asignaciones){
   return {Personas:PERSONAS,Beneficios:BENEFICIOS,'Beneficios Asignados':asignaciones,

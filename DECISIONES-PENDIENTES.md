@@ -125,6 +125,12 @@ No son decisiones: es trabajo en Airtable que el Hub no puede hacer solo.
   cargado" en Certifications Sponsorship. Se completan desde el lápiz de la propia
   fila, sin abrir el formulario entero.
 
+- **Cursos de Udemy sin nombre o sin link.** Desde que las filas de Udemy se
+  estandarizaron, el dato que falta tiene nombre: la fila dice "Curso sin cargar" o
+  "Sin link al curso" en vez de verse distinta sin explicar por qué. El nombre se
+  carga desde la propia fila; el link, desde el lápiz. **Primer paso: abrir unas
+  cuantas cards y ver cuán seguido aparece** — antes no se podía medir.
+
 - **Fechas de cambio de nivel faltantes.** El Hardware Bonus necesita saber desde
   cuándo está cada persona en su nivel, y eso sólo existe para los cambios que pasaron
   por el Hub. Quienes llegaron a Thunder o Storm antes aparecen en el grupo "Sin fecha
@@ -140,6 +146,10 @@ No son decisiones: es trabajo en Airtable que el Hub no puede hacer solo.
 - **Pluralsight / O'Reilly:** el concepto de "Activo" queda como está — el equipo
   revisa la lista semanalmente.
 - **Certificaciones:** se ven sólo en Certifications Sponsorship, no duplicadas en la
-  lista de beneficios, y pesan contra el tope de capacitación.
+  lista de beneficios, y pesan contra el tope de capacitación. La fecha dice
+  "Utilizado el", porque es un tope que se gasta por uso y no un período que corre.
+- **Udemy:** todas las filas muestran lo mismo —nombre del curso, link y monto— y
+  cuando falta alguno, lo dicen. El curso aparece una sola vez: de título dentro de
+  un grupo, en su línea cuando la asignación va suelta.
 - **El caso Core Team → Engineers:** quien vuelve con otro rol arranca de cero, pero
   toda la información de su etapa anterior se conserva y se muestra marcada.

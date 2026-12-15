@@ -143,8 +143,12 @@ No son decisiones: es trabajo en Airtable que el Hub no puede hacer solo.
 
 - **Acceso al Hub cerrado por defecto.** Sin nivel explícito, no se entra. El TEM ve
   sólo Engineers; HR sigue viendo todo en Asistencia a Actividades.
-- **Pluralsight / O'Reilly:** el concepto de "Activo" queda como está — el equipo
-  revisa la lista semanalmente.
+- **Pluralsight / O'Reilly:** cada vez que se comparten las credenciales queda una
+  asignación —eso no se toca, es el registro de qué pasó y cuándo—, pero el Hub las
+  lee como **un acceso por persona**: la fecha que se muestra es la primera vez que
+  se las compartieron y al lado dice cuántas veces se recompartieron. El costo se
+  cobra una sola vez, porque es una licencia y no un pago por vez. El equipo sigue
+  revisando la lista semanalmente.
 - **Certificaciones:** se ven sólo en Certifications Sponsorship, no duplicadas en la
   lista de beneficios, y pesan contra el tope de capacitación. La fecha dice
   "Utilizado el", porque es un tope que se gasta por uso y no un período que corre.

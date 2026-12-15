@@ -696,13 +696,34 @@ function contenidoBenefDetalle(r,grupoFiltro,temFiltro){
     const sufijoGrupo=(grupoFiltro==='Engineers'||grupoFiltro==='Core Team')?` de ${grupoFiltro}`:'';
     return `<div style="color:var(--text3);font-size:12px;">Nadie${sufijoGrupo} tiene este beneficio activo en este momento.</div>${elegibilidad}`;
   }
+  // En credenciales, una fila POR PERSONA: volver a compartirlas no es otro
+  // acceso. Antes la misma persona aparecía tantas veces como recompartidos
+  // tuviera, y el contador la contaba una vez por cada uno.
+  if(esBeneficioCredenciales(r.fields.Beneficio)){
+    const accesos=accesosPorPersonaCredenciales(activos);
+    const filas=accesos.map(p=>{
+      const monto=p.monto?`$${p.monto.toLocaleString('es-AR')}`:'';
+      return `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)">
+        ${avH(p.nombre)}<span style="font-size:13px">${escaparHtml(p.nombre)}</span>
+        <span style="font-size:11px;color:var(--text3)">${textoCredencialesCompartidas(p.fechas)}</span>
+        ${monto?`<span style="margin-left:auto;font-size:12px;color:var(--text3)">${monto}</span>`:''}
+      </div>`;
+    }).join('');
+    return `<div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text3);margin-bottom:8px;">${accesos.length} persona${accesos.length!==1?'s':''} con acceso</div>${filas}${elegibilidad}`;
+  }
+
   const items=activos.map(a=>{
     const nombre=typeof a.fields.Persona==='string'?a.fields.Persona:(Array.isArray(a.fields.Persona)?a.fields.Persona[0]:'—');
     const monto=a.fields.Monto?`$${Number(a.fields.Monto).toLocaleString('es-AR')}`:'';
     const extra=[a.fields.Frecuencia,a.fields['Profesional Asignado'],a.fields.Curso,a.fields.Quarter].filter(Boolean).join(' · ');
     return `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)">${avH(nombre)}<span style="font-size:13px">${nombre}</span>${extra?`<span style="font-size:11px;color:var(--text3)">(${extra})</span>`:''}${monto?`<span style="margin-left:auto;font-size:12px;color:var(--text3)">${monto}</span>`:''}</div>`;
   }).join('');
-  return `<div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text3);margin-bottom:8px;">${activos.length} persona${activos.length!==1?'s':''} usando este beneficio</div>${items}${elegibilidad}`;
+  // El encabezado decía "personas" y contaba ASIGNACIONES: alguien con tres
+  // cursos de Udemy se contaba como tres personas. Ahora cuenta personas, y
+  // aclara el total de asignaciones cuando no coinciden.
+  const personas=new Set(activos.map(a=>normalizarNombre(valorVinculado(a.fields?.Persona)))).size;
+  const sufijo=activos.length!==personas?` · ${activos.length} asignaciones`:'';
+  return `<div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text3);margin-bottom:8px;">${personas} persona${personas!==1?'s':''} usando este beneficio${sufijo}</div>${items}${elegibilidad}`;
 }
 
 // ─── El panorama del Hardware Bonus dentro del modal del beneficio ────────────
@@ -1323,6 +1344,57 @@ function montoCatalogoBenef(f){
 function esBeneficioCredenciales(nombreBeneficio){
   const k=normalizarBeneficioKey(nombreBeneficio);
   return k==='oreilly'||k==='pluralsight';
+}
+// Lo que se dice de un acceso por credenciales: desde cuándo lo tiene la
+// persona y cuántas veces hubo que volver a compartírselas. Volver a
+// compartirlas —porque cambió la contraseña— suma una asignación más, pero NO
+// es otro acceso: es el mismo, recompartido.
+//
+// Vive acá y no en cada vista porque lo usan la card de la persona y el modal
+// del beneficio. Con una copia en cada lado, el mismo acceso terminaba leyéndose
+// como "compartidas el 26/07/2024 · recompartidas 1 vez" en un lado y como dos
+// accesos activos en el otro, que es justo lo que se reportó.
+//
+// Recibe la fecha de CADA asignación (puede haber vacías): la primera fecha
+// sale de las que tienen, y la cuenta de recompartidos de cuántas asignaciones
+// hay, que es el hecho que se quiere contar.
+function textoCredencialesCompartidas(fechasDeCadaAsignacion){
+  const todas=fechasDeCadaAsignacion||[];
+  const conFecha=todas.filter(Boolean).slice().sort();
+  const partes=[conFecha.length?`Compartidas el ${fmt(conFecha[0])}`:'Sin fecha registrada'];
+  const recompartidas=Math.max(todas.length-1,0);
+  if(recompartidas>0) partes.push(`recompartidas ${recompartidas} ${recompartidas===1?'vez':'veces'}`);
+  return partes.join(' · ');
+}
+// Dentro del grupo de la card, cada asignación sigue siendo una fila propia
+// —hay que poder editarla y borrarla—, pero las posteriores a la primera no
+// son otro acceso: son la misma cuenta recompartida. Nombrarlas distinto es lo
+// que evita que dos filas activas se lean como dos beneficios activos, que es
+// exactamente lo que se reportó.
+function etiquetaFilaCredenciales(fechaDeLaFila,primeraFecha){
+  return fechaDeLaFila&&primeraFecha&&fechaDeLaFila>primeraFecha
+    ?'Recompartidas el':'Credenciales compartidas el';
+}
+// Un acceso por persona, con sus fechas juntas. El orden es por la primera
+// vez que se compartió: quien lo tiene hace más tiempo, primero.
+function accesosPorPersonaCredenciales(asignaciones){
+  const porPersona=new Map();
+  (asignaciones||[]).forEach(a=>{
+    const nombre=(valorVinculado(a?.fields?.Persona)||'—').trim();
+    const clave=normalizarNombre(nombre)||nombre;
+    if(!porPersona.has(clave)) porPersona.set(clave,{nombre,fechas:[],montos:[]});
+    const e=porPersona.get(clave);
+    e.fechas.push(a?.fields?.['Fecha activación']||'');
+    if(a?.fields?.Monto) e.montos.push(Number(a.fields.Monto)||0);
+  });
+  return [...porPersona.values()].map(e=>({
+    nombre:e.nombre,
+    fechas:e.fechas,
+    desde:e.fechas.filter(Boolean).slice().sort()[0]||'',
+    // El costo es uno solo aunque se hayan recompartido: es una licencia, no
+    // un pago por cada vez. Sumarlos inflaba el gasto del beneficio.
+    monto:e.montos.length?Math.max(...e.montos):0,
+  })).sort((a,b)=>(a.desde||'').localeCompare(b.desde||''));
 }
 // Clases de Inglés: el beneficio más consultado, así que encabeza la lista del
 // detalle de cada persona (ver ordenarBenefAsignados en js/side-panel.js).

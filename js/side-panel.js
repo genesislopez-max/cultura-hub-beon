@@ -310,7 +310,7 @@ async function verBenefPersona(nombre, grupo, nivel){
     }));
     // Una fila por asignación. Se usa suelta cuando el beneficio aparece una
     // sola vez, y dentro del desplegable cuando hay varias del mismo.
-    const filaBenefHtml=({r,benef,nombre:bNombre,fin,preIngreso},dentroDeGrupo)=>{
+    const filaBenefHtml=({r,benef,nombre:bNombre,fin,preIngreso},dentroDeGrupo,primeraFechaCred)=>{
       const cat=estiloCategoria(benef?.fields.Categoria);
       // Dentro de un grupo, repetir el nombre del beneficio en cada fila es
       // ruido: ya lo dice el encabezado. Si la asignación tiene Curso cargado
@@ -346,7 +346,7 @@ async function verBenefPersona(nombre, grupo, nivel){
       // de un vistazo si es un desfasaje de días o un error de años.
       const fechaLabel=preIngreso
         ?periodoAnteriorAlIngreso(r.fields,preIngreso)
-        :periodoBenefAsignado(r.fields,bNombre,fin);
+        :periodoBenefAsignado(r.fields,bNombre,fin,primeraFechaCred);
       // El link se muestra en los beneficios que lo usan (Blogpost, Udemy):
       // el punto de tenerlo cargado es poder ir a la publicación desde acá.
       const link=esBeneficioConLink(bNombre)
@@ -380,6 +380,12 @@ async function verBenefPersona(nombre, grupo, nivel){
     html+=`<div class="bp-detalle-rows">${agruparBenefAsignados(filasBenef).map(g=>{
       if(g.items.length===1) return filaBenefHtml(g.items[0]);
       const cat=estiloCategoria(g.benef?.fields.Categoria);
+      // Cuál fue la primera vez que se compartieron: con eso cada fila sabe si
+      // es el acceso o un recompartido. Sale de las fechas cargadas, no del
+      // orden de las filas, que se ordenan por otra cosa.
+      const primeraFechaCred=esBeneficioCredenciales(g.nombre)
+        ?g.items.map(f=>f.r.fields['Fecha activación']).filter(Boolean).sort()[0]||''
+        :'';
 
       return`<details class="bp-grupo">
         <summary class="bp-grupo-sum">
@@ -391,7 +397,7 @@ async function verBenefPersona(nombre, grupo, nivel){
           <span class="bp-grupo-count">${g.items.length}</span>
           <i class="ti ti-chevron-down bp-detalle-chev"></i>
         </summary>
-        <div class="bp-grupo-items">${g.items.map(f=>filaBenefHtml(f,true)).join('')}</div>
+        <div class="bp-grupo-items">${g.items.map(f=>filaBenefHtml(f,true,primeraFechaCred)).join('')}</div>
       </details>`;
     }).join('')}</div>`;
   } else {
@@ -769,7 +775,10 @@ function finDeBenefAsignado(fields,finEtapa){
     posteriorASalida:!!(finEtapa&&fechaBaja&&fechaBaja>finEtapa)?finEtapa:''};
 }
 
-function periodoBenefAsignado(fields,nombreBeneficio,finEnBeon){
+// `primeraFechaCredenciales` es la fecha en que se compartieron por primera vez
+// dentro del grupo: solo la sabe quien arma el grupo. Sin ella —fila suelta,
+// beneficio que no es de credenciales— la fila se describe sola, como siempre.
+function periodoBenefAsignado(fields,nombreBeneficio,finEnBeon,primeraFechaCredenciales){
   const estado=fields.Estado||'Activo';
   const fechaAct=fields['Fecha activación'];
   const fechaBaja=fields['Fecha de baja'];
@@ -784,7 +793,10 @@ function periodoBenefAsignado(fields,nombreBeneficio,finEnBeon){
     // decir lo mismo si alguna vez vuelve a renderizar uno (hoy no los
     // muestra: quedan fuera de la lista por consumeTopeBeneficios).
     :esBeneficioCertifications(nombreBeneficio)?'Utilizado el'
-    :esBeneficioCredenciales(nombreBeneficio)?'Credenciales compartidas el'
+    // La primera dice que se compartieron; las posteriores, que se
+    // recompartieron. Son la misma cuenta, no un acceso nuevo.
+    :esBeneficioCredenciales(nombreBeneficio)
+      ?etiquetaFilaCredenciales(fechaAct,primeraFechaCredenciales)
     :esBeneficioOneTime(nombreBeneficio)?'Usado el':'';
 
   // Un beneficio puntual NO termina porque la persona se vaya: el curso se
@@ -873,12 +885,10 @@ function resumenGrupoBenef(g,finEnBeon){
     if(g.preIngreso) partes.push(`${g.preIngreso} anterior${g.preIngreso!==1?'es':''} a su ingreso`);
     return partes.join(' · ');
   }
+  // El mismo texto que el modal del beneficio: una sola función, para que el
+  // mismo acceso no se lea distinto según desde dónde se lo mire.
   if(esBeneficioCredenciales(g.nombre)){
-    const fechas=items.map(f=>f.r.fields['Fecha activación']).filter(Boolean).sort();
-    const partes=[fechas.length?`Compartidas el ${fmt(fechas[0])}`:'Sin fecha registrada'];
-    const renovaciones=items.length-1;
-    if(renovaciones>0) partes.push(`recompartidas ${renovaciones} ${renovaciones===1?'vez':'veces'}`);
-    return partes.join(' · ');
+    return textoCredencialesCompartidas(items.map(f=>f.r.fields['Fecha activación']));
   }
   return `${items.length} asignaciones${g.activos?` · ${g.activos} activa${g.activos!==1?'s':''}`:''}`;
 }

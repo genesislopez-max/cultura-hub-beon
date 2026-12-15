@@ -139,8 +139,30 @@ const ADD=['ingresos','egresos','engineers','coreteam','reviews','proyectos','ta
 const ADD_FULL_SECTIONS=['ingresos'];
 const LABELS={ingresos:'Nuevo ingreso',egresos:'Nuevo offboarding',engineers:'Nueva persona',coreteam:'Nueva persona',reviews:'Nuevo reminder',proyectos:'Nuevo proyecto',tareas:'Nueva tarea',checklist:'Nuevo checklist',beneficios:'Nuevo beneficio','beneficios-asignados':'Asignar beneficio',ambassadors:'Registrar asistencia AW',offsites:'Registrar Off Site',gettogether:'Registrar Get Together',actividades:'Registrar actividad'};
 const TITLES={inicio:'Inicio',engineers:'Engineers & Tech',coreteam:'Core Team',cumpleanos:'Cumpleaños',aniversarios:'Aniversarios',ingresos:'Ingresos — Kanban',egresos:'Offboarding — Kanban',reviews:'Glassdoor Reviews',proyectos:'Proyectos',tareas:'Tareas',exbeoners:'Ex BEONers',checklist:'Checklist Ingreso / Egreso',beneficios:'Beneficios',ambassadors:'Ambassador Week',offsites:'Off Sites',gettogether:'Get Together',actividades:'Asistencia a Actividades',eventoshist:'Eventos'};
-// Texto del "eyebrow" arriba del título en el topbar — solo las secciones listadas lo muestran.
-const EYEBROWS={inicio:'Panel del equipo',gettogether:'Comunidad BEON',offsites:'Comunidad BEON',engineers:'Directorio del equipo',egresos:'Offboarding',exbeoners:'Histórico del equipo',reviews:'People Ops',aniversarios:'People Ops',eventoshist:'People Ops'};
+// Texto del "eyebrow" arriba del título en el topbar: dice en qué parte del
+// Hub estás parada. Lo tienen TODAS las secciones.
+//
+// Antes lo mostraban nueve de dieciocho, así que al navegar el encabezado
+// cambiaba de alto y el contenido saltaba — y en la mitad de las secciones no
+// había forma de ubicarse si entrabas por un link directo.
+//
+// No es el nombre del grupo del menú: es a qué área pertenece la sección. Por
+// eso Beneficios dice "People Ops" y no "Beneficios", que repetiría el título.
+const EYEBROWS={
+  inicio:'Panel del equipo',
+  engineers:'Directorio del equipo',coreteam:'Directorio del equipo',
+  cumpleanos:'People Ops',aniversarios:'People Ops',reviews:'People Ops',
+  eventoshist:'People Ops',beneficios:'People Ops',
+  gettogether:'Comunidad BEON',offsites:'Comunidad BEON',
+  ambassadors:'Comunidad BEON',actividades:'Comunidad BEON',
+  ingresos:'Onboarding',egresos:'Offboarding',
+  exbeoners:'Histórico del equipo',
+  proyectos:'Gestión',tareas:'Gestión',checklist:'Gestión',
+};
+// Si algún día se agrega una sección y nadie le pone eyebrow, cae en el nombre
+// de su grupo del menú en vez de quedarse sin ninguno: así el encabezado
+// mantiene su alto y nunca vuelve a saltar.
+const EYEBROW_POR_GRUPO={principal:'Panel del equipo',eventos:'People Ops',gestion:'Gestión',beneficios:'People Ops'};
 // Grupo del menú lateral (dropdown) al que pertenece cada sección — usado
 // para expandir el grupo automáticamente si showSection() navega a una
 // sección que está dentro de un grupo colapsado.

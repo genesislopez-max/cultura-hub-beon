@@ -235,7 +235,7 @@
               <div class="sc-icon" style="background:var(--tinte-eng);color:var(--blue)"><i class="ti ti-user-plus"></i></div>
               <div class="sc-label">Ingresos</div>
             </div>
-            <div class="sc-val" id="sc-ingresos" style="color:var(--blue)">—</div>
+            <div class="sc-val" id="sc-ingresos">—</div>
             <div class="sc-sub" id="sc-ingresos-sub">este mes</div>
             <div class="sc-list" id="sc-list-ingresos"></div>
             <button class="sc-more" id="sc-more-ingresos" onclick="showSection('ingresos',document.querySelector('.sb-item[onclick*=ingresos]'))" style="display:none">Ver todos <i class="ti ti-arrow-right"></i></button>
@@ -246,7 +246,7 @@
               <div class="sc-icon" style="background:var(--tinte-core);color:var(--purple)"><i class="ti ti-cake"></i></div>
               <div class="sc-label">Cumpleaños</div>
             </div>
-            <div class="sc-val" id="sc-cumple" style="color:var(--purple)">—</div>
+            <div class="sc-val" id="sc-cumple">—</div>
             <div class="sc-sub" id="sc-cumple-sub">este mes</div>
             <div class="sc-list" id="sc-list-cumple"></div>
             <button class="sc-more" id="sc-more-cumple" onclick="showSection('cumpleanos',document.querySelector('.sb-item[onclick*=cumpleanos]'))" style="display:none">Ver todos <i class="ti ti-arrow-right"></i></button>
@@ -257,7 +257,7 @@
               <div class="sc-icon" style="background:var(--tinte-pink);color:var(--text-pink-accent)"><i class="ti ti-star"></i></div>
               <div class="sc-label">Aniversarios</div>
             </div>
-            <div class="sc-val" id="sc-aniv" style="color:var(--text-pink-accent)">—</div>
+            <div class="sc-val" id="sc-aniv">—</div>
             <div class="sc-sub" id="sc-aniv-sub">este mes</div>
             <div class="sc-list" id="sc-list-aniv"></div>
             <button class="sc-more" id="sc-more-aniv" onclick="showSection('aniversarios',document.querySelector('.sb-item[onclick*=aniversarios]'))" style="display:none">Ver todos <i class="ti ti-arrow-right"></i></button>
@@ -268,7 +268,7 @@
               <div class="sc-icon" style="background:var(--tinte-pink);color:var(--text-pink-accent)"><i class="ti ti-award"></i></div>
               <div class="sc-label">Cambios de nivel</div>
             </div>
-            <div class="sc-val" id="sc-loyalty" style="color:var(--text-pink-accent)">—</div>
+            <div class="sc-val" id="sc-loyalty">—</div>
             <div class="sc-sub" id="sc-loyalty-sub">este mes</div>
             <div class="sc-list" id="sc-list-loyalty"></div>
             <button class="sc-more" id="sc-more-loyalty" onclick="abrirHistorialLoyalty()" style="display:none">Ver todos <i class="ti ti-arrow-right"></i></button>
@@ -279,7 +279,7 @@
               <div class="sc-icon" style="background:var(--tinte-amber-icon);color:var(--amber)"><i class="ti ti-brand-google"></i></div>
               <div class="sc-label">Glassdoor</div>
             </div>
-            <div class="sc-val" id="sc-glassdoor" style="color:var(--amber)">—</div>
+            <div class="sc-val" id="sc-glassdoor">—</div>
             <div class="sc-sub">pendientes</div>
             <div class="sc-list" id="sc-list-glassdoor"></div>
             <button class="sc-more" id="sc-more-glassdoor" onclick="showSection('reviews',document.querySelector('.sb-item[onclick*=reviews]'))" style="display:none">Ver todos <i class="ti ti-arrow-right"></i></button>
@@ -290,7 +290,7 @@
               <div class="sc-icon" style="background:var(--tinte-red-icon);color:var(--red)"><i class="ti ti-user-minus"></i></div>
               <div class="sc-label">Offboardings</div>
             </div>
-            <div class="sc-val" id="sc-offboard" style="color:var(--red)">—</div>
+            <div class="sc-val" id="sc-offboard">—</div>
             <div class="sc-sub" id="sc-offboard-sub">este mes</div>
             <div class="sc-list" id="sc-list-offboard"></div>
             <button class="sc-more" id="sc-more-offboard" onclick="showSection('egresos',document.querySelector('.sb-item[onclick*=egresos]'))" style="display:none">Ver todos <i class="ti ti-arrow-right"></i></button>
@@ -930,9 +930,9 @@
       <!-- TAREAS -->
       <div class="section-page" id="page-tareas">
         <div class="metrics-3">
-          <div class="metric"><div class="metric-label">Por hacer</div><div class="metric-val" style="color:var(--amber)" id="mt-porhacer">—</div><div class="metric-sub">pendientes</div></div>
-          <div class="metric"><div class="metric-label">Vencidas</div><div class="metric-val" style="color:var(--critical)" id="mt-vencidas">—</div><div class="metric-sub">sin completar</div></div>
-          <div class="metric"><div class="metric-label">Hechas</div><div class="metric-val" style="color:var(--green)" id="mt-hechas">—</div><div class="metric-sub">completadas</div></div>
+          <div class="metric"><div class="metric-label">Por hacer</div><div class="metric-val" id="mt-porhacer">—</div><div class="metric-sub">pendientes</div></div>
+          <div class="metric"><div class="metric-label">Vencidas</div><div class="metric-val" id="mt-vencidas">—</div><div class="metric-sub">sin completar</div></div>
+          <div class="metric"><div class="metric-label">Hechas</div><div class="metric-val" id="mt-hechas">—</div><div class="metric-sub">completadas</div></div>
         </div>
 
         <div class="tab-bar" style="margin-bottom:0">
@@ -1013,9 +1013,9 @@
         <!-- Métricas -->
         <div class="metrics">
           <div class="metric"><div class="metric-label">Beneficios activos</div><div class="metric-val" style="color:var(--blue)" id="mb-activos">—</div><div class="metric-sub">en el catálogo</div></div>
-          <div class="metric"><div class="metric-label">Presupuesto total usado</div><div class="metric-val" style="color:var(--amber)" id="mb-presupuesto">—</div><div class="metric-sub">suma de asignaciones</div></div>
-          <div class="metric"><div class="metric-label">Personas con beneficios</div><div class="metric-val" style="color:var(--green)" id="mb-personas">—</div><div class="metric-sub" id="mb-personas-sub"></div></div>
-          <div class="metric"><div class="metric-label">Sin beneficios asignados</div><div class="metric-val" style="color:var(--critical)" id="mb-sinbenef">—</div><div class="metric-sub">personas</div></div>
+          <div class="metric"><div class="metric-label">Presupuesto total usado</div><div class="metric-val" id="mb-presupuesto">—</div><div class="metric-sub">suma de asignaciones</div></div>
+          <div class="metric"><div class="metric-label">Personas con beneficios</div><div class="metric-val" id="mb-personas">—</div><div class="metric-sub" id="mb-personas-sub"></div></div>
+          <div class="metric"><div class="metric-label">Sin beneficios asignados</div><div class="metric-val" style="color:var(--blue)" id="mb-sinbenef">—</div><div class="metric-sub">personas</div></div>
         </div>
 
         <!-- Tab bar -->
@@ -1196,8 +1196,8 @@
             </div>
             <div class="metrics" style="padding:16px 18px 4px;">
               <div class="metric"><div class="metric-label">Altas en el Q</div><div class="metric-val" style="color:var(--blue)" id="bq-altas">—</div><div class="metric-sub" id="bq-altas-sub"></div></div>
-              <div class="metric"><div class="metric-label">Personas con alta nueva</div><div class="metric-val" style="color:var(--green)" id="bq-personas">—</div><div class="metric-sub">distintas en el período</div></div>
-              <div class="metric"><div class="metric-label">Beneficio más usado</div><div class="metric-val" style="color:var(--amber);font-size:16px" id="bq-top">—</div><div class="metric-sub" id="bq-top-sub"></div></div>
+              <div class="metric"><div class="metric-label">Personas con alta nueva</div><div class="metric-val" id="bq-personas">—</div><div class="metric-sub">distintas en el período</div></div>
+              <div class="metric"><div class="metric-label">Beneficio más usado</div><div class="metric-val" style="font-size:16px" id="bq-top">—</div><div class="metric-sub" id="bq-top-sub"></div></div>
               <div class="metric"><div class="metric-label">Sin fecha de activación</div><div class="metric-val" id="bq-sinfecha">—</div><div class="metric-sub">no se cuentan en ningún Q</div></div>
             </div>
             <div id="benefq-ranking-container" class="table-scroll" style="margin-top:8px;"></div>
@@ -1210,9 +1210,9 @@
 
         <div class="metrics">
           <div class="metric"><div class="metric-label">Total asistencias</div><div class="metric-val" style="color:var(--blue)" id="aw-total">—</div><div class="metric-sub">historial completo</div></div>
-          <div class="metric"><div class="metric-label">Ediciones realizadas</div><div class="metric-val" style="color:var(--amber)" id="aw-vuelos">—</div><div class="metric-sub">distintas</div></div>
-          <div class="metric"><div class="metric-label">Personas que asistieron</div><div class="metric-val" style="color:var(--amber)" id="aw-aloja">—</div><div class="metric-sub">únicas</div></div>
-          <div class="metric"><div class="metric-label">Personas que asistieron</div><div class="metric-val" style="color:var(--green)" id="aw-personas">—</div><div class="metric-sub" id="aw-personas-sub"></div></div>
+          <div class="metric"><div class="metric-label">Ediciones realizadas</div><div class="metric-val" id="aw-vuelos">—</div><div class="metric-sub">distintas</div></div>
+          <div class="metric"><div class="metric-label">Personas que asistieron</div><div class="metric-val" id="aw-aloja">—</div><div class="metric-sub">únicas</div></div>
+          <div class="metric"><div class="metric-label">Personas que asistieron</div><div class="metric-val" id="aw-personas">—</div><div class="metric-sub" id="aw-personas-sub"></div></div>
         </div>
 
         <!-- Tab bar -->
@@ -1311,8 +1311,8 @@
             <div class="field-hint" style="padding:8px 18px 0;font-size:11px;color:var(--text3)">Ambassador Week no tiene un campo de fecha propio — el trimestre se infiere del texto de "Edición AW" (ej. "diciembre 2021"). Si no sigue ese formato, la asistencia no se puede ubicar en ningún Q.</div>
             <div class="metrics" style="padding:12px 18px 4px;">
               <div class="metric"><div class="metric-label">Asistencias en el Q</div><div class="metric-val" style="color:var(--blue)" id="awq-total">—</div><div class="metric-sub" id="awq-total-sub"></div></div>
-              <div class="metric"><div class="metric-label">Personas distintas</div><div class="metric-val" style="color:var(--green)" id="awq-personas">—</div><div class="metric-sub">en el período</div></div>
-              <div class="metric"><div class="metric-label">Edición más frecuente</div><div class="metric-val" style="color:var(--amber);font-size:16px" id="awq-top">—</div><div class="metric-sub" id="awq-top-sub"></div></div>
+              <div class="metric"><div class="metric-label">Personas distintas</div><div class="metric-val" id="awq-personas">—</div><div class="metric-sub">en el período</div></div>
+              <div class="metric"><div class="metric-label">Edición más frecuente</div><div class="metric-val" style="font-size:16px" id="awq-top">—</div><div class="metric-sub" id="awq-top-sub"></div></div>
               <div class="metric"><div class="metric-label">Sin edición reconocida</div><div class="metric-val" id="awq-sinfecha">—</div><div class="metric-sub">no se pueden ubicar en ningún Q</div></div>
             </div>
             <div id="awq-ranking-container" class="table-scroll" style="margin-top:8px;"></div>
@@ -1480,8 +1480,8 @@
             </div>
             <div class="metrics" style="padding:16px 18px 4px;">
               <div class="metric"><div class="metric-label">Off sites en el Q</div><div class="metric-val" style="color:var(--blue)" id="osq-total">—</div><div class="metric-sub" id="osq-total-sub"></div></div>
-              <div class="metric"><div class="metric-label">Personas que viajaron</div><div class="metric-val" style="color:var(--green)" id="osq-personas">—</div><div class="metric-sub">distintas en el período</div></div>
-              <div class="metric"><div class="metric-label">Destino más visitado</div><div class="metric-val" style="color:var(--amber);font-size:16px" id="osq-top">—</div><div class="metric-sub" id="osq-top-sub"></div></div>
+              <div class="metric"><div class="metric-label">Personas que viajaron</div><div class="metric-val" id="osq-personas">—</div><div class="metric-sub">distintas en el período</div></div>
+              <div class="metric"><div class="metric-label">Destino más visitado</div><div class="metric-val" style="font-size:16px" id="osq-top">—</div><div class="metric-sub" id="osq-top-sub"></div></div>
               <div class="metric"><div class="metric-label">Días totales</div><div class="metric-val" id="osq-dias">—</div><div class="metric-sub">suma de duraciones en el Q</div></div>
             </div>
             <div id="osq-ranking-container" class="table-scroll" style="margin-top:8px;"></div>
@@ -1648,8 +1648,8 @@
             </div>
             <div class="metrics" style="padding:16px 18px 4px;">
               <div class="metric"><div class="metric-label">Encuentros en el Q</div><div class="metric-val" style="color:var(--blue)" id="gtq-total">—</div><div class="metric-sub" id="gtq-total-sub"></div></div>
-              <div class="metric"><div class="metric-label">BEONers distintos</div><div class="metric-val" style="color:var(--green)" id="gtq-personas">—</div><div class="metric-sub">en el período</div></div>
-              <div class="metric"><div class="metric-label">Ciudad más visitada</div><div class="metric-val" style="color:var(--amber);font-size:16px" id="gtq-top">—</div><div class="metric-sub" id="gtq-top-sub"></div></div>
+              <div class="metric"><div class="metric-label">BEONers distintos</div><div class="metric-val" id="gtq-personas">—</div><div class="metric-sub">en el período</div></div>
+              <div class="metric"><div class="metric-label">Ciudad más visitada</div><div class="metric-val" style="font-size:16px" id="gtq-top">—</div><div class="metric-sub" id="gtq-top-sub"></div></div>
               <div class="metric"><div class="metric-label">Sin fecha</div><div class="metric-val" id="gtq-sinfecha">—</div><div class="metric-sub">no se cuentan en ningún Q</div></div>
             </div>
             <div id="gtq-ranking-container" class="table-scroll" style="margin-top:8px;"></div>
@@ -1661,8 +1661,8 @@
       <div class="section-page" id="page-actividades">
         <div class="metrics">
           <div class="metric"><div class="metric-label">Actividades realizadas</div><div class="metric-val" style="color:var(--blue)" id="av-total-eventos">—</div><div class="metric-sub">distintas</div></div>
-          <div class="metric"><div class="metric-label">Asistencias totales</div><div class="metric-val" style="color:var(--green)" id="av-total-asistencias">—</div><div class="metric-sub">registradas</div></div>
-          <div class="metric"><div class="metric-label">Personas participantes</div><div class="metric-val" style="color:var(--amber)" id="av-total-personas">—</div><div class="metric-sub">únicas</div></div>
+          <div class="metric"><div class="metric-label">Asistencias totales</div><div class="metric-val" id="av-total-asistencias">—</div><div class="metric-sub">registradas</div></div>
+          <div class="metric"><div class="metric-label">Personas participantes</div><div class="metric-val" id="av-total-personas">—</div><div class="metric-sub">únicas</div></div>
           <div class="metric"><div class="metric-label">Asistencia promedio</div><div class="metric-val" id="av-prom-asistencia">—</div><div class="metric-sub">por actividad</div></div>
         </div>
         <div class="tab-bar" style="margin-bottom:0">
@@ -1739,8 +1739,8 @@
             </div>
             <div class="metrics-3" style="padding:16px 18px 4px;">
               <div class="metric"><div class="metric-label">Actividades en el Q</div><div class="metric-val" style="color:var(--blue)" id="avq-total">—</div><div class="metric-sub" id="avq-total-sub"></div></div>
-              <div class="metric"><div class="metric-label">Personas participantes</div><div class="metric-val" style="color:var(--green)" id="avq-personas">—</div><div class="metric-sub">en el período</div></div>
-              <div class="metric"><div class="metric-label">Evento más popular</div><div class="metric-val" style="color:var(--amber);font-size:16px" id="avq-top">—</div><div class="metric-sub" id="avq-top-sub"></div></div>
+              <div class="metric"><div class="metric-label">Personas participantes</div><div class="metric-val" id="avq-personas">—</div><div class="metric-sub">en el período</div></div>
+              <div class="metric"><div class="metric-label">Evento más popular</div><div class="metric-val" style="font-size:16px" id="avq-top">—</div><div class="metric-sub" id="avq-top-sub"></div></div>
             </div>
             <div class="metrics-2" style="padding:0 18px 16px;">
               <div class="metric"><div class="metric-label">Asistencia Core Team</div><div class="metric-val" style="color:var(--purple)" id="avq-prom-core">—</div><div class="metric-sub">promedio por actividad</div></div>
@@ -1764,7 +1764,7 @@
             <div class="metric-icon" style="background:color-mix(in srgb,var(--amber) 16%,transparent);color:var(--amber)"><i class="ti ti-star"></i></div>
             <div class="metric-label">Satisfacción promedio</div>
             <div style="display:flex;align-items:baseline;gap:6px">
-              <div class="metric-val" style="color:var(--amber)" id="ev-prom-satisfaccion">—</div>
+              <div class="metric-val" id="ev-prom-satisfaccion">—</div>
               <i class="ti ti-star-filled" id="ev-prom-satisfaccion-star" style="color:var(--amber);font-size:17px;display:none"></i>
             </div>
             <div class="metric-sub" id="ev-prom-satisfaccion-sub">sobre eventos con encuesta</div>
@@ -1778,7 +1778,7 @@
           <div class="metric">
             <div class="metric-icon" style="background:color-mix(in srgb,var(--green) 14%,transparent);color:var(--green)"><i class="ti ti-trending-up"></i></div>
             <div class="metric-label">Este trimestre</div>
-            <div class="metric-val" style="color:var(--green)" id="ev-trimestre">—</div>
+            <div class="metric-val" id="ev-trimestre">—</div>
             <div class="metric-sub" id="ev-trimestre-sub"></div>
           </div>
         </div>

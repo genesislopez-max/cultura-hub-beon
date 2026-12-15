@@ -310,7 +310,7 @@ async function verBenefPersona(nombre, grupo, nivel){
     }));
     // Una fila por asignación. Se usa suelta cuando el beneficio aparece una
     // sola vez, y dentro del desplegable cuando hay varias del mismo.
-    const filaBenefHtml=({r,benef,nombre:bNombre,fin,preIngreso},dentroDeGrupo,primeraFechaCred)=>{
+    const filaBenefHtml=({r,benef,nombre:bNombre,fin,preIngreso},dentroDeGrupo,primeraFechaCred,sePisa)=>{
       const cat=estiloCategoria(benef?.fields.Categoria);
       // Dentro de un grupo, repetir el nombre del beneficio en cada fila es
       // ruido: ya lo dice el encabezado. Si la asignación tiene Curso cargado
@@ -344,9 +344,15 @@ async function verBenefPersona(nombre, grupo, nivel){
       // Una fecha anterior al ingreso no describe un período que corrió y
       // terminó: no corrió nunca. Se muestran las dos fechas para que se vea
       // de un vistazo si es un desfasaje de días o un error de años.
-      const fechaLabel=preIngreso
+      // El aviso del grupo dice qué no cierra; la marca de la fila dice cuáles
+      // son. Sin ella hay que comparar las fechas a ojo para saber de cuáles
+      // está hablando, que es justo el trabajo que el aviso viene a ahorrar.
+      const marcaSePisa=sePisa
+        ? ' <span style="color:var(--chip-amber-text)" title="Este período corre a la vez que otro del mismo beneficio: dos no pueden correr juntos">⚠ se superpone con otro período</span>'
+        : '';
+      const fechaLabel=(preIngreso
         ?periodoAnteriorAlIngreso(r.fields,preIngreso)
-        :periodoBenefAsignado(r.fields,bNombre,fin,primeraFechaCred);
+        :periodoBenefAsignado(r.fields,bNombre,fin,primeraFechaCred))+marcaSePisa;
       // El link se muestra en los beneficios que lo usan (Blogpost, Udemy):
       // el punto de tenerlo cargado es poder ir a la publicación desde acá.
       const link=esBeneficioConLink(bNombre)
@@ -386,6 +392,15 @@ async function verBenefPersona(nombre, grupo, nivel){
       const primeraFechaCred=esBeneficioCredenciales(g.nombre)
         ?g.items.map(f=>f.r.fields['Fecha activación']).filter(Boolean).sort()[0]||''
         :'';
+      // Dos períodos del mismo beneficio no pueden correr a la vez. Cuando se
+      // pisan, el Hub lo dice en vez de mostrar los dos como si cada uno
+      // cerrara limpio: cuál de las fechas está mal lo sabe quien lo cargó.
+      const periodos=esBeneficioDePeriodo(g.nombre)
+        ?g.items.map(f=>({id:f.r.id,desde:f.r.fields['Fecha activación']||'',
+            hasta:f.r.fields['Fecha de baja']||''}))
+        :[];
+      const avisoPeriodos=avisoPeriodosBenef(periodos);
+      const idsQueSePisan=idsDePeriodosQueSePisan(periodos);
 
       return`<details class="bp-grupo">
         <summary class="bp-grupo-sum">
@@ -393,11 +408,12 @@ async function verBenefPersona(nombre, grupo, nivel){
           <div class="bp-grupo-mid">
             <div class="bp-detalle-row-title">${g.nombre}${montoGrupoBenef(g)}</div>
             <div class="bp-detalle-row-sub">${resumenGrupoBenef(g,finEnBeon)}</div>
+            ${avisoPeriodos?`<div class="bp-aviso-periodos"><i class="ti ti-alert-triangle"></i><span>${escaparHtml(avisoPeriodos)}</span></div>`:''}
           </div>
           <span class="bp-grupo-count">${g.items.length}</span>
           <i class="ti ti-chevron-down bp-detalle-chev"></i>
         </summary>
-        <div class="bp-grupo-items">${g.items.map(f=>filaBenefHtml(f,true,primeraFechaCred)).join('')}</div>
+        <div class="bp-grupo-items">${g.items.map(f=>filaBenefHtml(f,true,primeraFechaCred,idsQueSePisan.has(f.r.id))).join('')}</div>
       </details>`;
     }).join('')}</div>`;
   } else {

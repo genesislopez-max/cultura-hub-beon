@@ -51,8 +51,13 @@ function actualizarMetricasTareas(){
   const hechas=cacheTareasRaw.filter(r=>r.fields.Estado==='Hecho').length;
   const vencidas=cacheTareasRaw.filter(r=>r.fields.Estado!=='Hecho'&&r.fields.Fecha&&new Date(r.fields.Fecha+'T12:00:00')<hoy).length;
   document.getElementById('mt-porhacer').textContent=porHacer;
-  document.getElementById('mt-vencidas').textContent=vencidas;
   document.getElementById('mt-hechas').textContent=hechas;
+  // El rojo aparece sólo si hay alguna vencida. Antes estaba fijo en el HTML y
+  // "0 vencidas" —que es justamente la buena noticia— se leía como una alarma.
+  // Un rojo que está siempre deja de querer decir algo.
+  const elVencidas=document.getElementById('mt-vencidas');
+  elVencidas.textContent=vencidas;
+  elVencidas.style.color=vencidas>0?'var(--critical)':'';
 }
 
 function tarjetaTarea(r){

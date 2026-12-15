@@ -79,7 +79,15 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .metric:hover{box-shadow:var(--shadow-sm);transform:translateY(-1px);}
 .metric-icon{position:absolute;top:16px;right:16px;width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:15px;}
 .metric-label{font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:9px;padding-right:38px;}
-.metric-val{font-size:29px;font-weight:800;color:var(--blue);line-height:1;letter-spacing:-0.02em;font-variant-numeric:tabular-nums;}
+/* El número va en color de texto: es el contenido, no una alarma. El azul de
+   marca queda para el conteo cabecera de cada sección (va en línea, caso por
+   caso) y el rojo para lo que de verdad pide acción, como las tareas vencidas.
+
+   Antes casi todos llevaban un color decorativo —ámbar, verde o rojo— sin
+   criterio: en Ambassador Week dos cards contiguas con la MISMA etiqueta
+   ("Personas que asistieron") salían una ámbar y la otra verde. Con todo
+   pintado, el color dejaba de significar algo. */
+.metric-val{font-size:29px;font-weight:800;color:var(--text);line-height:1;letter-spacing:-0.02em;font-variant-numeric:tabular-nums;}
 .metric-sub{font-size:12px;color:var(--text2);margin-top:6px;}
 
 /* INICIO — fila de KPIs hero, clases propias (no reusa .metrics-3/.metric,
@@ -120,12 +128,6 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .gt-kpi-val{font-size:40px;font-weight:800;letter-spacing:-0.03em;line-height:1;margin:0 0 5px;color:var(--text);font-variant-numeric:tabular-nums;}
 .gt-kpi-sub{font-size:13px;color:var(--text2);}
 
-/* GET TOGETHER — tab bar propia (calco de .benef-tabbar/.benef-tab, sin
-   tocar .tab-bar/.tab-btn que comparten Off Sites/Ambassador Week/otras). */
-.gt-tabbar{display:flex;gap:6px;padding:6px;background:var(--bg);border:1px solid var(--border);border-radius:16px;margin-bottom:0;}
-.gt-tab{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 14px;border-radius:11px;border:none;cursor:pointer;font-family:'Plus Jakarta Sans',sans-serif;font-size:13.5px;font-weight:600;letter-spacing:-0.01em;color:var(--text2);background:transparent;transition:all 0.2s cubic-bezier(0.22,1,0.36,1);}
-.gt-tab i{font-size:16px;}
-.gt-tab.active{color:#fff;background:linear-gradient(135deg,var(--blue) 0%,var(--purple) 100%);box-shadow:0 8px 18px -8px rgba(58,105,255,0.6);}
 
 /* GET TOGETHER — medallas de rank y barra de encuentros en el ranking
    "Por persona" (dentro de <table class="data-table">, sin tocar esa clase). */
@@ -153,10 +155,6 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .os-kpi-val{font-size:40px;font-weight:800;letter-spacing:-0.03em;line-height:1;margin:0 0 5px;color:var(--text);font-variant-numeric:tabular-nums;}
 .os-kpi-sub{font-size:13px;color:var(--text2);}
 
-.os-tabbar{display:flex;gap:6px;padding:6px;background:var(--bg);border:1px solid var(--border);border-radius:16px;margin-bottom:0;}
-.os-tab{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 14px;border-radius:11px;border:none;cursor:pointer;font-family:'Plus Jakarta Sans',sans-serif;font-size:13.5px;font-weight:600;letter-spacing:-0.01em;color:var(--text2);background:transparent;transition:all 0.2s cubic-bezier(0.22,1,0.36,1);}
-.os-tab i{font-size:16px;}
-.os-tab.active{color:#fff;background:linear-gradient(135deg,var(--blue) 0%,var(--purple) 100%);box-shadow:0 8px 18px -8px rgba(58,105,255,0.6);}
 
 /* OFF SITES — chips de destino y barra de días en Por persona/Por proyecto
    (dentro de <table class="data-table">, sin tocar esa clase). */
@@ -340,10 +338,19 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
   .login-brand{display:none;}
   .login-auth-logo{display:block;}
 }
-.search-input{flex:1;padding:7px 12px 7px 32px;border:1px solid var(--border);border-radius:8px;font-size:13px;font-family:'Plus Jakarta Sans',sans-serif;color:var(--text);background:var(--bg);outline:none;transition:border-color 0.15s,box-shadow 0.15s;}
+/* width:100% y no flex:1 — .search-wrap es position:relative, no un contenedor
+   flex, así que el flex:1 que había acá no hacía nada: el input se quedaba en
+   el ancho por defecto de un <input> (unos 218px) adentro de un contenedor de
+   más de 1000px, y el placeholder salía cortado. Son 19 buscadores en todo el
+   Hub, todos con el mismo problema. Mismo criterio que .et-search. */
+.search-input{width:100%;padding:7px 12px 7px 32px;border:1px solid var(--border);border-radius:8px;font-size:13px;font-family:'Plus Jakarta Sans',sans-serif;color:var(--text);background:var(--bg);outline:none;transition:border-color 0.15s,box-shadow 0.15s;}
 .search-input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(58,105,255,0.1);}
 .search-icon{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text3);font-size:14px;pointer-events:none;}
-.search-wrap{position:relative;flex:1;}
+/* flex-basis 260px y un mínimo: con flex:1 a secas (base 0) el buscador se
+   encogía hasta desaparecer cuando había varios filtros al lado —en Beneficios
+   a 1280px quedaba sin lugar para su propio placeholder—. Ahora conserva un
+   ancho usable y, si no entra, la fila lo baja a otro renglón. */
+.search-wrap{position:relative;flex:1 1 260px;min-width:200px;}
 .filter-select{padding:7px 10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:'Plus Jakarta Sans',sans-serif;color:var(--text2);background:var(--bg);cursor:pointer;outline:none;transition:border-color 0.15s;}
 .filter-select:focus{border-color:var(--blue);}
 .table-head-title{font-size:13px;font-weight:600;}
@@ -375,11 +382,19 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:22px;}
 .summary-card{position:relative;background:var(--bg2);border:1px solid var(--border);border-radius:18px;padding:20px 20px 8px;display:flex;flex-direction:column;box-shadow:var(--shadow-xs);transition:transform 0.2s cubic-bezier(0.22,1,0.36,1),box-shadow 0.2s;overflow:hidden;}
 .summary-card:hover{box-shadow:var(--shadow-md);transform:translateY(-3px);}
-.sc-accent{position:absolute;top:0;left:20px;right:20px;height:3px;border-radius:999px;}
-.sc-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;}
+/* La barra de color de arriba se quitó: no decía nada que el tinte del icono
+   no dijera ya, y era —junto con el orden invertido de abajo— lo único que
+   hacía que estas cards se leyeran distinto de las de la fila de arriba.
+   El <div class="sc-accent"> sigue en el HTML sin pintar nada; se deja para no
+   tocar seis bloques de markup por una regla de CSS. */
+.sc-accent{display:none;}
+/* row-reverse: el rótulo a la izquierda y el icono a la derecha, igual que en
+   .inicio-kpi-top de la fila de arriba. En el HTML el icono viene primero, así
+   que se invierte acá en vez de reescribir las seis cards. */
+.sc-top{display:flex;flex-direction:row-reverse;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;}
 .sc-icon{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;}
 .sc-label{font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:0.08em;}
-.sc-val{font-size:34px;font-weight:800;line-height:1;letter-spacing:-0.025em;font-variant-numeric:tabular-nums;}
+.sc-val{font-size:34px;font-weight:800;line-height:1;letter-spacing:-0.025em;color:var(--text);font-variant-numeric:tabular-nums;}
 .sc-sub{font-size:12px;color:var(--text2);margin-top:4px;margin-bottom:8px;}
 .sc-list{display:flex;flex-direction:column;flex:1;}
 .sc-list-item{display:flex;align-items:center;gap:9px;padding:6px 0;border-top:1px solid var(--border);font-size:12.5px;}
@@ -462,18 +477,40 @@ textarea.field-input{resize:vertical;min-height:80px;}
 .cl-text.done{color:var(--text3);text-decoration:line-through;}
 
 /* TABS (compartido por el resto de las secciones con pestañas) */
-.tab-bar{display:flex;gap:4px;margin-bottom:16px;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:4px;}
-.tab-btn{flex:1;padding:7px 12px;border-radius:7px;border:none;background:none;font-size:12px;font-weight:600;color:var(--text2);cursor:pointer;font-family:'Plus Jakarta Sans',sans-serif;transition:all 0.15s;}
-.tab-btn.active{background:var(--bg2);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,0.08);}
+/* ── Barra de pestañas, una sola ──────────────────────────────────────────
+   Había cinco: .benef-tab, .gt-tab, .os-tab, .ev-tab y .tab-btn, con cinco
+   paddings, cuatro tamaños de letra y tres radios. .gt-tab y .os-tab eran
+   copias idénticas con otro nombre. La misma pestaña cambiaba de forma según
+   la sección, y cada arreglo había que hacerlo cinco veces.
 
-/* BENEFICIOS — tab bar propia (diseño "Catálogo de beneficios"), no reusa
-   .tab-bar/.tab-btn de arriba para no cambiar el look de otras secciones. */
-.benef-tabbar{display:flex;gap:6px;padding:6px;background:var(--bg);border:1px solid var(--border);border-radius:16px;}
-.benef-tab{flex:1;display:flex;align-items:center;justify-content:center;gap:9px;padding:12px 18px;border-radius:11px;border:none;cursor:pointer;font-family:'Plus Jakarta Sans',sans-serif;font-size:14px;font-weight:600;letter-spacing:-0.01em;color:var(--text2);background:transparent;transition:all 0.2s cubic-bezier(0.22,1,0.36,1);}
-.benef-tab i{font-size:17px;}
-.benef-tab.active{color:#fff;background:linear-gradient(135deg,var(--blue) 0%,var(--purple) 100%);box-shadow:0 8px 22px -8px rgba(58,105,255,0.5);}
-.benef-tab-count{padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background:var(--bg2);color:var(--text2);}
-.benef-tab.active .benef-tab-count{background:rgba(255,255,255,0.25);color:#fff;}
+   Los cinco nombres siguen existiendo porque el HTML los escribe y el JS
+   alterna .active sobre ellos en una veintena de lugares — pero ahora
+   describen el mismo componente. Renombrarlos sería tocar todo eso sin que
+   cambie nada de lo que se ve.
+
+   La activa se marca con fondo y color de marca en vez de un degradado lleno:
+   el degradado pesaba más que el contenido de la pestaña. */
+.tab-bar,.benef-tabbar,.gt-tabbar,.os-tabbar,.ev-tabs{
+  display:flex;gap:4px;padding:4px;background:var(--bg);
+  border:1px solid var(--border);border-radius:12px;}
+.tab-bar{margin-bottom:16px;}
+.tab-btn,.benef-tab,.gt-tab,.os-tab,.ev-tab{
+  flex:1;display:flex;align-items:center;justify-content:center;gap:7px;
+  padding:9px 14px;border-radius:9px;border:none;background:transparent;
+  font-family:'Plus Jakarta Sans',sans-serif;font-size:13px;font-weight:600;
+  letter-spacing:-0.01em;color:var(--text2);cursor:pointer;white-space:nowrap;
+  transition:background 0.15s,color 0.15s;}
+.tab-btn:hover,.benef-tab:hover,.gt-tab:hover,.os-tab:hover,.ev-tab:hover{color:var(--text);}
+.tab-btn i,.benef-tab i,.gt-tab i,.os-tab i,.ev-tab i{font-size:16px;}
+.tab-btn.active,.benef-tab.active,.gt-tab.active,.os-tab.active,.ev-tab.active{
+  background:var(--bg2);color:var(--blue);font-weight:700;
+  box-shadow:0 1px 3px rgba(16,17,23,0.10);}
+
+/* El contador va adentro de la pestaña. Antes la activa era un degradado y el
+   contador se pintaba blanco translúcido encima; ahora la activa es clara, así
+   que ese blanco sería invisible: lleva el azul de marca. */
+.benef-tab-count{padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background:var(--border);color:var(--text2);}
+.benef-tab.active .benef-tab-count{background:var(--blue);color:#fff;}
 
 /* BENEFICIOS — "Por persona": barra de beneficios activos/disponibles y
    botones de fila, clases propias (no reusa .gt-bar-track/.gt-bar-fill de
@@ -665,15 +702,26 @@ textarea.field-input{resize:vertical;min-height:80px;}
 
 .et-panel{background:var(--bg2);border:1px solid var(--border);border-radius:22px;overflow:hidden;box-shadow:var(--shadow-md);}
 .et-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 24px;border-bottom:1px solid var(--border);flex-wrap:wrap;}
-.et-search-wrap{position:relative;flex:1 1 260px;min-width:220px;max-width:360px;}
+/* El buscador crece con el espacio que haya. Antes tenía max-width:360px y su
+   placeholder —"Buscar por nombre, mail, proyecto o ciudad…"— necesita unos
+   500px, así que quedaba cortado hasta en un monitor grande. */
+.et-search-wrap{position:relative;flex:1 1 320px;min-width:220px;}
 .et-search-wrap i{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--text3);font-size:15px;}
 .et-search{width:100%;height:42px;padding:0 12px 0 38px;border-radius:12px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-family:'Plus Jakarta Sans',sans-serif;font-size:13.5px;outline:none;transition:border-color 0.15s,box-shadow 0.15s;}
 .et-search:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(58,105,255,.14);}
 .et-filters{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
-.et-sel-wrap{position:relative;display:flex;align-items:center;}
+/* Cada filtro ocupa lo que necesita su etiqueta y no se deja encoger: la fila
+   ya tiene flex-wrap, así que cuando no entran bajan a otro renglón en vez de
+   apretarse hasta cortar el texto. */
+.et-sel-wrap{position:relative;display:flex;align-items:center;flex:0 0 auto;}
 .et-sel-wrap .et-sel-icon{position:absolute;left:12px;color:var(--text2);font-size:13px;pointer-events:none;}
 .et-sel-wrap .et-sel-chevron{position:absolute;right:11px;color:var(--text2);font-size:12px;pointer-events:none;}
-.et-sel{appearance:none;-webkit-appearance:none;height:40px;padding:0 32px 0 33px;border-radius:11px;border:1px solid var(--border);background:var(--bg);color:var(--text2);font-family:'Plus Jakarta Sans',sans-serif;font-size:13px;font-weight:500;outline:none;cursor:pointer;min-width:150px;transition:border-color 0.15s,background 0.15s,color 0.15s;}
+/* `width:auto` deja que el select se mida por su opción más larga. El
+   min-width fijo de 150px no alcanzaba: el icono y la flecha se comen 65px de
+   padding, así que a "Todos los roles técnicos" le quedaban 85px y se leía
+   "Todos los role…". El max-width corta sólo si una opción cargada es
+   larguísima (el nombre de un proyecto), nunca la etiqueta del filtro. */
+.et-sel{appearance:none;-webkit-appearance:none;height:40px;padding:0 32px 0 33px;border-radius:11px;border:1px solid var(--border);background:var(--bg);color:var(--text2);font-family:'Plus Jakarta Sans',sans-serif;font-size:13px;font-weight:500;outline:none;cursor:pointer;width:auto;min-width:0;max-width:280px;transition:border-color 0.15s,background 0.15s,color 0.15s;}
 .et-sel.et-active{border-color:rgba(58,105,255,.5);background:rgba(58,105,255,.08);color:var(--blue);}
 
 .et-subhead{display:flex;align-items:center;gap:11px;padding:16px 24px 12px;}
@@ -1152,10 +1200,6 @@ textarea.field-input{resize:vertical;min-height:80px;}
 .ev-empty-icon{width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--text3);font-size:22px;}
 .ev-empty-title{font-size:14px;font-weight:600;color:var(--text2);}
 .ev-empty-sub{font-size:12.5px;color:var(--text3);}
-.ev-tabs{display:flex;gap:6px;padding:4px;background:var(--bg);border:1px solid var(--border);border-radius:13px;}
-.ev-tab{height:34px;padding:0 15px;border-radius:9px;border:none;background:transparent;color:var(--text2);font-size:12.5px;font-weight:600;cursor:pointer;font-family:'Plus Jakarta Sans',sans-serif;transition:background 0.14s,color 0.14s;white-space:nowrap;}
-.ev-tab:hover:not(.active){background:var(--bg2);}
-.ev-tab.active{background:linear-gradient(135deg,var(--blue) 0%,var(--purple) 100%);color:#fff;}
 .ev-src-icon{flex:none;width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;}
 .ev-action-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 13px;border-radius:9px;border:1px solid var(--border);background:var(--bg2);color:var(--text2);font-size:12px;font-weight:600;cursor:pointer;font-family:'Plus Jakarta Sans',sans-serif;transition:all 0.15s;white-space:nowrap;}
 .ev-action-btn:hover{border-color:var(--blue);color:var(--blue);background:color-mix(in srgb,var(--blue) 7%,transparent);}
@@ -1254,12 +1298,18 @@ textarea.field-input{resize:vertical;min-height:80px;}
   .sidebar{width:206px;}
   .content{padding:20px 22px;}
   .topbar{padding:14px 22px;}
-  /* Los 5 filtros + la búsqueda entraban en dos renglones y comían alto útil */
-  .et-search-wrap{flex:1 1 220px;min-width:180px;max-width:280px;}
-  /* Un <select> se dimensiona por su opción más larga, así que "Proyecto
-     Connectiv Enterprise 6" estiraba el filtro y empujaba la toolbar a dos
-     renglones. Con max-width queda acotado y la opción larga se recorta. */
-  .et-sel{min-width:118px;max-width:152px;padding:0 28px 0 30px;font-size:12.5px;text-overflow:ellipsis;}
+  .et-search-wrap{flex:1 1 260px;min-width:180px;}
+  /* Un <select> se dimensiona por su opción más larga, así que un nombre de
+     proyecto largo estiraba el filtro. El max-width sigue acotándolo, pero
+     ahora da para que entre la etiqueta propia del filtro.
+
+     Antes el tope era 152px y dejaba 94px para el texto: se leía "Todos los
+     pro…" y "Todos los paí…" —dos etiquetas casi iguales para Proyectos y
+     Países—, que es exactamente lo que el bloque de 1280px más abajo describe
+     como peor que gastar un renglón. Y ni siquiera ahorraba el renglón:
+     medido a 1400 y 1600px, la barra ya ocupaba dos igual. Se pagaba el
+     recorte sin comprar nada. */
+  .et-sel{max-width:230px;padding:0 28px 0 30px;font-size:12.5px;text-overflow:ellipsis;}
   .et-toolbar{padding:15px 20px;gap:10px;}
   .et-row,.et-thead{padding-left:20px;padding-right:20px;gap:12px;}
 }
@@ -1280,8 +1330,8 @@ textarea.field-input{resize:vertical;min-height:80px;}
      deja envolver en vez de apretarlos con max-width: recortados quedaban dos
      etiquetas idénticas ("Todos los p…" para Proyectos y para Países), que es
      peor que gastar un renglón más. */
-  .et-search-wrap{flex:1 1 180px;min-width:150px;max-width:240px;}
-  .et-sel{min-width:104px;max-width:none;font-size:12px;padding:0 24px 0 27px;}
+  .et-search-wrap{flex:1 1 180px;min-width:150px;}
+  .et-sel{max-width:210px;font-size:12px;padding:0 24px 0 27px;}
   .et-filters{gap:8px;}
   .et-toolbar{padding:13px 18px;gap:8px;}
   /* Cuatro KPI a 1/4 de un contenido de ~1000px dejan números de 26px en

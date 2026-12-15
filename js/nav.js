@@ -102,9 +102,12 @@ function showSection(name,btn){
   document.getElementById('page-title').textContent=TITLES[name]||name;
   const eyebrow=document.getElementById('page-eyebrow');
   if(eyebrow){
-    const texto=EYEBROWS[name];
+    // Todas las secciones tienen eyebrow; el grupo del menú es la red por si
+    // alguna futura no lo tuviera. Si ni eso, se oculta en vez de dejar un
+    // hueco vacío arriba del título.
+    const texto=EYEBROWS[name]||EYEBROW_POR_GRUPO[SECCION_GRUPO[name]]||'';
     eyebrow.style.display=texto?'block':'none';
-    eyebrow.textContent=texto||'';
+    eyebrow.textContent=texto;
   }
   const btnExportar=document.getElementById('btn-inicio-exportar');
   const btnAgregarPersona=document.getElementById('btn-inicio-agregar');

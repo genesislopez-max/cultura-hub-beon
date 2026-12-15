@@ -559,6 +559,12 @@ textarea.field-input{resize:vertical;min-height:80px;}
 /* "Curso sin cargar" se completa en la propia fila (ver contenidoCursoLinea en
    js/side-panel.js): el botón se lee como el texto que reemplaza, no como un
    botón suelto en medio del detalle. */
+/* Aviso de períodos que no cierran entre sí, sobre el grupo del beneficio
+   (ver avisoPeriodosBenef en js/beneficios.js). Va en su propia línea porque
+   explica qué pasa y qué mirar, así que es largo: corta en varias líneas en
+   vez de desbordar el encabezado. */
+.bp-aviso-periodos{display:flex;align-items:flex-start;gap:5px;margin-top:5px;font-size:11.5px;line-height:1.45;color:var(--chip-amber-text);overflow-wrap:anywhere;}
+.bp-aviso-periodos i{font-size:12px;flex-shrink:0;margin-top:1px;}
 /* Aviso de "esta persona ya tiene este beneficio" en el form de asignar
    (ver actualizarAvisoAmpliacion en js/beneficios.js). */
 .benef-ya-tiene{background:var(--tinte-amber-icon);border:1px solid var(--amber);border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:12.5px;line-height:1.5;color:var(--text2);}

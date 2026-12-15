@@ -1396,6 +1396,113 @@ function accesosPorPersonaCredenciales(asignaciones){
     monto:e.montos.length?Math.max(...e.montos):0,
   })).sort((a,b)=>(a.desde||'').localeCompare(b.desde||''));
 }
+// ── Períodos que no cierran entre sí ─────────────────────────────────────────
+//
+// Clases de Inglés, Terapia y AI Tools describen un período que corrió: arrancó
+// una fecha y terminó otra. Los que se pagan por unidad —un curso, una compra,
+// unas credenciales compartidas— no: son hechos sueltos, y que haya dos el
+// mismo día no tiene nada de raro.
+//
+// Esa diferencia ya la sabe esBeneficioPorUnidad, así que se reusa en vez de
+// mantener otra lista de nombres que después se desincroniza.
+function esBeneficioDePeriodo(nombreBeneficio){
+  return !esBeneficioPorUnidad(nombreBeneficio);
+}
+
+// Un período sin baja no terminó: llega hasta hoy y sigue. Para compararlo con
+// otro hace falta un tope, y este es el que no se alcanza nunca.
+const FIN_ABIERTO='9999-12-31';
+
+// Dos períodos del mismo beneficio NO pueden correr a la vez: nadie tiene dos
+// veces Clases de Inglés al mismo tiempo. Si se pisan, alguna fecha está mal.
+//
+// Que uno termine el mismo día que empieza el otro no es pisarse: es dejar y
+// volver. Por eso la comparación es estricta.
+function periodosSePisan(a,b){
+  if(!a||!b||!a.desde||!b.desde) return false;  // sin alta no hay período
+  return a.desde<(b.hasta||FIN_ABIERTO)&&b.desde<(a.hasta||FIN_ABIERTO);
+}
+
+// Los pares que se pisan, de a dos, para poder nombrarlos en el aviso. Cada
+// par va en orden cronológico: el aviso habla del "primero" y del "segundo", y
+// si salieran en el orden en que están cargados esas palabras señalarían al
+// período equivocado.
+function paresQueSePisan(periodos){
+  const pares=[],lista=periodos||[];
+  for(let i=0;i<lista.length;i++)
+    for(let j=i+1;j<lista.length;j++)
+      if(periodosSePisan(lista[i],lista[j]))
+        pares.push([lista[i],lista[j]].sort((a,b)=>(a.desde||'').localeCompare(b.desde||'')));
+  return pares;
+}
+
+// 06/04/2021 y 04/06/2021 son los mismos números con el día y el mes cambiados
+// de lugar. Cuando aparecen en dos registros del mismo beneficio, la
+// explicación más probable no es que haya pasado dos veces: es el mismo dato
+// cargado dos veces, una con el formato de fecha cruzado.
+//
+// Sólo se puede confundir cuando los dos números son días válidos como mes, o
+// sea 12 o menos — y si día y mes son iguales (05/05) no hay nada que cruzar.
+function fechasConDiaYMesCruzados(a,b){
+  if(!a||!b||a===b) return false;
+  const x=String(a).split('-'),y=String(b).split('-');
+  if(x.length!==3||y.length!==3) return false;
+  // Los dos números tienen que poder ser un mes: un 26 leído como mes no
+  // existe, así que un 26 no se confundió con nada.
+  const puedeSerMes=n=>Number(n)>=1&&Number(n)<=12;
+  if(!puedeSerMes(x[1])||!puedeSerMes(x[2])) return false;
+  return x[0]===y[0]&&x[1]===y[2]&&x[2]===y[1]&&x[1]!==x[2];
+}
+
+// Se comparan alta contra alta y baja contra baja: una alta cruzada con una
+// baja sería otra cosa, no el mismo dato cargado dos veces.
+function paresConFechaCruzada(periodos){
+  const pares=[],lista=periodos||[];
+  for(let i=0;i<lista.length;i++)
+    for(let j=i+1;j<lista.length;j++){
+      const a=lista[i],b=lista[j];
+      if(fechasConDiaYMesCruzados(a.desde,b.desde)||fechasConDiaYMesCruzados(a.hasta,b.hasta))
+        pares.push([a,b]);
+    }
+  return pares;
+}
+
+function textoPeriodoBenef(p){
+  if(!p||!p.desde) return 'un período sin fecha de alta';
+  return p.hasta?`del ${fmt(p.desde)} al ${fmt(p.hasta)}`:`del ${fmt(p.desde)}, sin baja cargada`;
+}
+
+// El aviso que se muestra sobre el grupo. Dice QUÉ no cierra y deja la
+// corrección en manos de quien sabe qué pasó: el Hub no tiene cómo saber cuál
+// de las dos fechas está mal, y adivinar sería peor que avisar.
+function avisoPeriodosBenef(periodos){
+  const pisan=paresQueSePisan(periodos),cruzados=paresConFechaCruzada(periodos);
+  if(!pisan.length&&!cruzados.length) return '';
+  const partes=[];
+  if(pisan.length){
+    const [a,b]=pisan[0];
+    partes.push(pisan.length===1
+      ?`Dos períodos se superponen: uno ${textoPeriodoBenef(a)} y otro ${textoPeriodoBenef(b)}. Si arrancó, dejó y volvió, la baja del primero tendría que ser anterior al alta del segundo.`
+      :`Hay ${pisan.length} pares de períodos que se superponen. Dos no pueden correr a la vez: alguna fecha está mal cargada.`);
+  }
+  if(cruzados.length){
+    const [a,b]=cruzados[0];
+    const par=(fechasConDiaYMesCruzados(a.desde,b.desde)?[a.desde,b.desde]:[a.hasta,b.hasta])
+      .slice().sort();
+    partes.push(`${fmt(par[0])} y ${fmt(par[1])} son los mismos números con el día y el mes cambiados de lugar: puede ser un mismo registro cargado dos veces con el formato de fecha cruzado.`);
+  }
+  return partes.join(' ');
+}
+
+// Los ids de las filas que participan de alguna superposición, para marcarlas
+// una por una: con el aviso arriba pero sin marca abajo, hay que ir comparando
+// fechas a ojo para saber de cuáles habla.
+function idsDePeriodosQueSePisan(periodos){
+  const ids=new Set();
+  paresQueSePisan(periodos).forEach(([a,b])=>{ids.add(a.id);ids.add(b.id);});
+  return ids;
+}
+
 // Clases de Inglés: el beneficio más consultado, así que encabeza la lista del
 // detalle de cada persona (ver ordenarBenefAsignados en js/side-panel.js).
 function esBeneficioIngles(nombreBeneficio){

@@ -137,6 +137,20 @@ No son decisiones: es trabajo en Airtable que el Hub no puede hacer solo.
   de cambio de nivel registrada". **Primer paso: abrir el modal y ver qué tamaño tiene
   ese grupo** — eso dice si se completa a mano o si conviene otra cosa.
 
+- **Períodos que se superponen.** El Hub ahora avisa cuando dos períodos del mismo
+  beneficio corren a la vez, pero no los corrige: cuál de las dos fechas está mal lo
+  sabe quien la cargó. El caso que lo destapó es **Facundo Benielli en Clases de
+  Inglés** —del 06/04/2021 al 26/08/2026 y del 04/06/2021 al 11/12/2021—, y tiene dos
+  lecturas posibles que hay que resolver contra el histórico:
+  - **Arrancó, dejó, volvió y volvió a dejar.** Entonces la baja del primer período
+    está mal: tendría que ser anterior al 04/06/2021.
+  - **Es un mismo registro cargado dos veces** con el día y el mes cruzados (06/04 y
+    04/06 son los mismos números). Entonces sobra uno.
+
+  **Primer paso: abrir unas cuantas cards de Clases de Inglés y ver cuántos avisos
+  aparecen** — eso dice si es el caso de Facundo solo o un problema de carga más
+  general.
+
 ---
 
 # Ya decidido (para no volver a discutirlo)

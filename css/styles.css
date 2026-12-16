@@ -953,7 +953,12 @@ textarea.field-input{resize:vertical;min-height:80px;}
 /* Las tarjetas son el resumen de cada grupo Y el filtro de la tabla: tocar una
    deja sólo ese grupo. Antes el conteo vivía en el título de cada bloque, así
    que para saber cuántos eran había que scrollear hasta ahí. */
-.pn-tarjetas{display:grid;grid-template-columns:repeat(auto-fit,minmax(124px,1fr));gap:9px;margin-bottom:16px;}
+/* El resumen y las tarjetas quedan fijos al recorrer la tabla. El fondo es
+   opaco porque las filas pasan por debajo, y el margen de las tarjetas pasa
+   a ser padding del bloque: un margen del último hijo dejaría un hueco por
+   el que se vería el contenido pasando. */
+.pn-fijo{position:sticky;top:0;z-index:2;background:var(--bg2);padding-bottom:16px;}
+.pn-tarjetas{display:grid;grid-template-columns:repeat(auto-fit,minmax(124px,1fr));gap:9px;}
 .pn-tj{background:var(--bg);border:1.5px solid var(--border);border-radius:12px;padding:12px 13px;cursor:pointer;text-align:left;font-family:'Plus Jakarta Sans',sans-serif;display:flex;flex-direction:column;gap:5px;transition:border-color .15s,background .15s;}
 .pn-tj:hover{border-color:var(--text3);}
 .pn-tj[aria-pressed="true"]{background:var(--bg2);border-color:var(--pn-color,var(--blue));box-shadow:0 2px 10px rgba(16,17,23,.07);}

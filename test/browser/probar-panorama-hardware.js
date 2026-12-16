@@ -117,6 +117,26 @@ const T={Personas:PERSONAS,Beneficios:BENEFICIOS,'Beneficios Asignados':ASIGNADO
     sel.value='';sel.dispatchEvent(new Event('change'));
     await esperar(300);
 
+    // Con la tabla recorrida hasta el fondo, el resumen y las tarjetas tienen
+    // que seguir arriba: son el conteo de lo que se mira y el filtro, así que
+    // irse de pantalla obliga a volver al principio para cambiar de grupo.
+    await tocar('Todas');
+    const body=document.getElementById('benef-detalle-body');
+    const fijo=body.querySelector('.pn-fijo');
+    const alFondo=!fijo?{sinBloque:true}:(()=>{
+      body.scrollTop=body.scrollHeight;
+      const caja=body.getBoundingClientRect();
+      const b=fijo.getBoundingClientRect();
+      const tarjeta=body.querySelector('.pn-tj').getBoundingClientRect();
+      return {
+        scrolleo:body.scrollTop,
+        distanciaAlBorde:Math.round(b.top-caja.top),
+        altoFijo:Math.round(b.height),
+        altoCaja:body.clientHeight,
+        tarjetaVisible:tarjeta.top>=caja.top-1&&tarjeta.bottom<=caja.bottom+1,
+      };
+    })();
+
     cerrarBenefDetalleModal();
     await esperar(200);
     abrirBenefDetalleModal('bEN','Engineers');
@@ -124,7 +144,7 @@ const T={Personas:PERSONAS,Beneficios:BENEFICIOS,'Beneficios Asignados':ASIGNADO
     const ingles=leer();
     const subIngles=lim(document.getElementById('benef-detalle-sub'));
     cerrarBenefDetalleModal();
-    return {inicial,todas,saldo,destocar,porCumplir,porTem,ingles,subIngles};
+    return {inicial,todas,saldo,destocar,porCumplir,porTem,ingles,subIngles,alFondo};
   });
 
   const mostrar=(t,d)=>{
@@ -140,6 +160,11 @@ const T={Personas:PERSONAS,Beneficios:BENEFICIOS,'Beneficios Asignados':ASIGNADO
   mostrar('Tocando "Por cumplir"',r.porCumplir);
   mostrar('Filtrado por Diego Salas',r.porTem);
   mostrar('Clases de Inglés',r.ingles);
+  console.log('\n── Con la tabla al fondo ──');
+  if(r.alFondo.sinBloque) console.log('   (no hay bloque fijo)');
+  else console.log(`   scrolleó ${r.alFondo.scrolleo}px · el bloque fijo quedó a `
+    +`${r.alFondo.distanciaAlBorde}px del borde · ocupa ${r.alFondo.altoFijo}px de ${r.alFondo.altoCaja}px `
+    +`(${Math.round(r.alFondo.altoFijo/r.alFondo.altoCaja*100)}%)`);
   await browser.close();
 
   const fallas=[];
@@ -200,11 +225,25 @@ const T={Personas:PERSONAS,Beneficios:BENEFICIOS,'Beneficios Asignados':ASIGNADO
   if(!/aprobarlas a todas compromete .*\$2\.000/.test(r.inicial.pie))
     fallas.push('el pie no dice cuánto compromete: '+r.inicial.pie);
 
-  // 7 · El filtro por TEM sigue andando
+  // 7 · El resumen y las tarjetas quedan fijos al recorrer la tabla
+  if(r.alFondo.sinBloque)
+    fallas.push('no existe el bloque fijo con el resumen y las tarjetas');
+  else if(!r.alFondo.scrolleo)
+    fallas.push('la tabla no llegó a scrollear: el caso no se probó');
+  if(!r.alFondo.sinBloque&&r.alFondo.distanciaAlBorde>1)
+    fallas.push(`al llegar al fondo el bloque se fue ${r.alFondo.distanciaAlBorde}px del borde`);
+  if(!r.alFondo.sinBloque&&!r.alFondo.tarjetaVisible)
+    fallas.push('las tarjetas no quedan a la vista al recorrer la tabla');
+  // Y no puede comerse la caja: si el bloque fijo pasa de la mitad, no queda
+  // tabla que mirar, que es justamente lo que se vino a ver.
+  if(!r.alFondo.sinBloque&&r.alFondo.altoFijo>r.alFondo.altoCaja*0.5)
+    fallas.push(`el bloque fijo ocupa ${r.alFondo.altoFijo}px de ${r.alFondo.altoCaja}px de caja`);
+
+  // 8 · El filtro por TEM sigue andando
   if(!r.porTem.filas.length||r.porTem.filas.length>=11)
     fallas.push(`filtrar por TEM no redujo la lista (${r.porTem.filas.length} de 11)`);
 
-  // 8 · Un beneficio que no es Hardware Bonus sigue funcionando
+  // 9 · Un beneficio que no es Hardware Bonus sigue funcionando
   if(r.ingles.filas.length!==2)
     fallas.push(`Clases de Inglés muestra ${r.ingles.filas.length} filas, tendrían que ser 2`);
   if(!/2 por semana/.test(texto(r.ingles)))

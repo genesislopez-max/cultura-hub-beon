@@ -834,7 +834,12 @@ function panoramaHardwareHtml(r,grupoFiltro,temFiltro,filtro){
         <tbody>${visibles.map(p=>filaPanoramaHardwareHtml(p,tope)).join('')}</tbody>
       </table></div>`
     :`<div class="pn-vacio">Nadie en este grupo.</div>`;
-  return `${reglas}${resumen}${tarjetasPanoramaHardwareHtml(g,filtro)}
+  // El resumen y las tarjetas quedan fijos arriba al recorrer la tabla: son el
+  // conteo de lo que se está mirando y el filtro, así que irse de pantalla
+  // obligaba a volver al principio para cambiar de grupo. Las reglas del
+  // beneficio no van adentro: se leen una vez y gastarían alto fijo.
+  return `${reglas}
+    <div class="pn-fijo">${resumen}${tarjetasPanoramaHardwareHtml(g,filtro)}</div>
     <div class="pn-caja">${cuerpo}
       <div class="pn-pie-tabla">${piePanoramaHardware(visibles,filas.length,filtro,tope)}</div>
     </div>`;

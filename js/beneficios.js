@@ -666,11 +666,19 @@ function personasActivasBeneficio(nombreBeneficio,grupoFiltro,temFiltro){
 function abrirBenefDetalleModal(id,seccionGrupo){
   const r=cacheBeneficiosRaw.find(b=>b.id===id);
   if(!r) return;
-  benefDetalleActual={r,grupoFiltro:seccionGrupo};
+  // El panorama arranca en "ya aplican": es la decisión que se viene a tomar.
+  benefDetalleActual={r,grupoFiltro:seccionGrupo,filtroHW:'aplican'};
   document.getElementById('benef-detalle-titulo').textContent=r.fields.Beneficio||'—';
+  // En Hardware Bonus la mitad del contenido es justamente quién NO lo tiene,
+  // así que "Quién tiene este beneficio" decía menos de lo que se muestra.
+  const sub=document.getElementById('benef-detalle-sub');
+  if(sub) sub.textContent=esBeneficioOneTime(r.fields.Beneficio)
+    ?'Quién lo tiene, quién ya aplica y quién todavía no'
+    :'Quién tiene este beneficio';
   poblarSelectorTEM('benef-detalle-tem');
   document.getElementById('benef-detalle-tem').value='';
-  document.getElementById('benef-detalle-body').innerHTML=contenidoBenefDetalle(r,seccionGrupo,'');
+  document.getElementById('benef-detalle-body').innerHTML=
+    contenidoBenefDetalle(r,seccionGrupo,'',benefDetalleActual.filtroHW);
   document.getElementById('benef-detalle-overlay').style.display='flex';
 }
 function cerrarBenefDetalleModal(){
@@ -682,100 +690,161 @@ function cerrarBenefDetalleModal(){
 function filtrarBenefDetalle(){
   if(!benefDetalleActual) return;
   const temFiltro=document.getElementById('benef-detalle-tem')?.value||'';
-  document.getElementById('benef-detalle-body').innerHTML=
-    contenidoBenefDetalle(benefDetalleActual.r,benefDetalleActual.grupoFiltro,temFiltro);
+  document.getElementById('benef-detalle-body').innerHTML=contenidoBenefDetalle(
+    benefDetalleActual.r,benefDetalleActual.grupoFiltro,temFiltro,benefDetalleActual.filtroHW);
 }
-function contenidoBenefDetalle(r,grupoFiltro,temFiltro){
-  const activos=personasActivasBeneficio(r.fields.Beneficio,grupoFiltro,temFiltro);
-  // El Hardware Bonus se habilita por tiempo en el nivel, así que acá no
-  // alcanza con quién lo tiene: lo que hace falta es quién ya cumple y
-  // todavía no lo recibió.
-  const elegibilidad=esBeneficioOneTime(r.fields.Beneficio)
-    ?bloqueElegiblesHardwareHtml(r,grupoFiltro,temFiltro):'';
+// La tabla que usan los beneficios que NO son Hardware Bonus. Antes era una
+// lista de divs con el detalle pegado a la derecha: con largos muy distintos
+// no se podía comparar leyendo en vertical. Mismas columnas para todos.
+function tablaBenefDetalleHtml(encabezados,filas){
+  return `<div class="pn-caja"><div class="pn-tabla-scroll">
+    <table class="pn-tabla">
+      <thead><tr>${encabezados.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
+      <tbody>${filas.join('')}</tbody>
+    </table></div></div>`;
+}
+function contenidoBenefDetalle(r,grupoFiltro,temFiltro,filtroHW){
+  const nombreBenef=r.fields.Beneficio;
+  // El Hardware Bonus no se contesta con "quién lo tiene": se habilita por
+  // tiempo en el nivel, así que lo que hace falta es quién ya cumple y todavía
+  // no lo recibió. Su panorama ya incluye a quienes compraron algo, con su
+  // saldo, así que no se lista aparte: cada persona aparece una sola vez.
+  if(esBeneficioOneTime(nombreBenef)){
+    return panoramaHardwareHtml(r,grupoFiltro,temFiltro,filtroHW||'aplican');
+  }
+  const activos=personasActivasBeneficio(nombreBenef,grupoFiltro,temFiltro);
   if(!activos.length){
     const sufijoGrupo=(grupoFiltro==='Engineers'||grupoFiltro==='Core Team')?` de ${grupoFiltro}`:'';
-    return `<div style="color:var(--text3);font-size:12px;">Nadie${sufijoGrupo} tiene este beneficio activo en este momento.</div>${elegibilidad}`;
+    return `<div class="pn-vacio">Nadie${sufijoGrupo} tiene este beneficio activo en este momento.</div>`;
   }
   // En credenciales, una fila POR PERSONA: volver a compartirlas no es otro
   // acceso. Antes la misma persona aparecía tantas veces como recompartidos
   // tuviera, y el contador la contaba una vez por cada uno.
-  if(esBeneficioCredenciales(r.fields.Beneficio)){
+  if(esBeneficioCredenciales(nombreBenef)){
     const accesos=accesosPorPersonaCredenciales(activos);
-    const filas=accesos.map(p=>{
-      const monto=p.monto?`$${p.monto.toLocaleString('es-AR')}`:'';
-      return `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)">
-        ${avH(p.nombre)}<span style="font-size:13px">${escaparHtml(p.nombre)}</span>
-        <span style="font-size:11px;color:var(--text3)">${textoCredencialesCompartidas(p.fechas)}</span>
-        ${monto?`<span style="margin-left:auto;font-size:12px;color:var(--text3)">${monto}</span>`:''}
-      </div>`;
-    }).join('');
-    return `<div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text3);margin-bottom:8px;">${accesos.length} persona${accesos.length!==1?'s':''} con acceso</div>${filas}${elegibilidad}`;
+    const filas=accesos.map(p=>`<tr>
+      <td><span class="pn-persona">${avH(p.nombre)}${escaparHtml(p.nombre)}</span></td>
+      <td class="pn-detalle">${textoCredencialesCompartidas(p.fechas)}</td>
+      <td class="pn-tope"><span class="pn-tope-txt">${p.monto?`$${p.monto.toLocaleString('es-AR')}`:'—'}</span></td>
+    </tr>`);
+    return `<div class="pn-cuenta">${accesos.length} persona${accesos.length!==1?'s':''} con acceso</div>
+      ${tablaBenefDetalleHtml(['Persona','Acceso','Costo'],filas)}`;
   }
-
-  const items=activos.map(a=>{
-    const nombre=typeof a.fields.Persona==='string'?a.fields.Persona:(Array.isArray(a.fields.Persona)?a.fields.Persona[0]:'—');
-    const monto=a.fields.Monto?`$${Number(a.fields.Monto).toLocaleString('es-AR')}`:'';
-    const extra=[a.fields.Frecuencia,a.fields['Profesional Asignado'],a.fields.Curso,a.fields.Quarter].filter(Boolean).join(' · ');
-    return `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)">${avH(nombre)}<span style="font-size:13px">${nombre}</span>${extra?`<span style="font-size:11px;color:var(--text3)">(${extra})</span>`:''}${monto?`<span style="margin-left:auto;font-size:12px;color:var(--text3)">${monto}</span>`:''}</div>`;
-  }).join('');
+  const filas=activos.map(a=>{
+    const nombre=valorVinculado(a.fields.Persona)||'—';
+    const monto=a.fields.Monto?`$${Number(a.fields.Monto).toLocaleString('es-AR')}`:'—';
+    const extra=[a.fields.Frecuencia,a.fields['Profesional Asignado'],a.fields.Curso,a.fields.Quarter]
+      .filter(Boolean).map(escaparHtml).join(' · ');
+    return `<tr>
+      <td><span class="pn-persona">${avH(nombre)}${escaparHtml(nombre)}</span></td>
+      <td class="pn-detalle">${extra||'<span style="color:var(--text3)">—</span>'}</td>
+      <td class="pn-tope"><span class="pn-tope-txt">${monto}</span></td>
+    </tr>`;
+  });
   // El encabezado decía "personas" y contaba ASIGNACIONES: alguien con tres
   // cursos de Udemy se contaba como tres personas. Ahora cuenta personas, y
   // aclara el total de asignaciones cuando no coinciden.
   const personas=new Set(activos.map(a=>normalizarNombre(valorVinculado(a.fields?.Persona)))).size;
   const sufijo=activos.length!==personas?` · ${activos.length} asignaciones`:'';
-  return `<div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text3);margin-bottom:8px;">${personas} persona${personas!==1?'s':''} usando este beneficio${sufijo}</div>${items}${elegibilidad}`;
+  return `<div class="pn-cuenta">${personas} persona${personas!==1?'s':''} usando este beneficio${sufijo}</div>
+    ${tablaBenefDetalleHtml(['Persona','Detalle','Monto'],filas)}`;
 }
 
 // ─── El panorama del Hardware Bonus dentro del modal del beneficio ────────────
-function filaElegibleHardwareHtml(nombre,detalle,color){
-  return `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)">
-    ${avH(nombre)}<span style="font-size:13px">${escaparHtml(nombre)}</span>
-    <span style="margin-left:auto;font-size:11px;color:${color||'var(--text3)'};text-align:right">${detalle}</span>
-  </div>`;
+//
+// Antes eran cinco bloques apilados, y quien ya había comprado algo aparecía
+// dos veces: arriba en "personas usando este beneficio" con el monto suelto, y
+// abajo en "les queda saldo" con otro texto. Ahora es UNA tabla con una fila
+// por persona y su estado en una columna, más las tarjetas de arriba, que son
+// el resumen y a la vez el filtro.
+function tarjetasPanoramaHardwareHtml(panorama,filtro){
+  const filas=filasPanoramaHardware(panorama);
+  const defs=[{id:'todos',rotulo:'Todas'}].concat(GRUPOS_HARDWARE);
+  return `<div class="pn-tarjetas">${defs.map(def=>{
+    const n=def.id==='todos'?filas.length:(panorama?.[def.id]||[]).length;
+    const activa=def.id===filtro;
+    return `<button type="button" class="pn-tj pn-tj-${def.id}" aria-pressed="${activa}"
+      onclick="filtrarPanoramaHardware('${def.id}')">
+      <span class="pn-tj-top"><span class="pn-tj-punto"></span><span class="pn-tj-num">${n}</span></span>
+      <span class="pn-tj-rot">${def.rotulo}</span></button>`;
+  }).join('')}</div>`;
 }
-function tituloGrupoHardwareHtml(texto,cuantos,color){
-  return `<div style="font-size:11px;font-weight:700;text-transform:uppercase;color:${color};margin:18px 0 8px;">${texto} (${cuantos})</div>`;
+function filaPanoramaHardwareHtml(p,tope){
+  const def=GRUPOS_HARDWARE.find(d=>d.id===p.grupo)||{situacion:'—',chip:'chip-gris'};
+  return `<tr>
+    <td><span class="pn-persona">${avH(p.nombre)}${escaparHtml(p.nombre)}</span></td>
+    <td><span class="chip chip-nivel">${escaparHtml(p.nivel||'—')}</span></td>
+    <td><span class="chip ${def.chip}">${def.situacion}</span></td>
+    <td class="pn-detalle">${detallePanoramaHardware(p)}</td>
+    <td class="pn-tope">${topePanoramaHardwareHtml(p,tope)}</td>
+  </tr>`;
 }
-function bloqueElegiblesHardwareHtml(r,grupoFiltro,temFiltro){
+// El pie dice lo que se decide: con el filtro en "ya aplican", cuánto
+// compromete aprobarlos a todos.
+function piePanoramaHardware(visibles,total,filtro,tope){
+  if(filtro==='aplican'&&visibles.length){
+    const plata=`$${(visibles.length*(Number(tope)||0)).toLocaleString('es-AR')}`;
+    return `${visibles.length} ${visibles.length===1?'persona':'personas'} · aprobarlas a todas compromete <strong>${plata}</strong>`;
+  }
+  return `${visibles.length} de ${total} ${total===1?'persona':'personas'}`;
+}
+function panoramaHardwareHtml(r,grupoFiltro,temFiltro,filtro){
   const tope=Number(r?.fields?.Valor)||0;
   const g=panoramaHardwareBonus({
     nombreBeneficio:r?.fields?.Beneficio,tope,
     personas:cachePersonasRaw,asignaciones:cacheBenefAsignados,
-    catalogo:cacheBeneficiosRaw,grupo:grupoFiltro,tem:temFiltro,
+    catalogo:cacheBeneficiosRaw,historial:cacheHistorialLoyaltyRaw,
+    grupo:grupoFiltro,tem:temFiltro,
   });
-  let html=`<div style="margin-top:20px;padding-top:16px;border-top:2px solid var(--border)">
-    <div style="font-size:12px;color:var(--text2);line-height:1.5;margin-bottom:4px">
-      Se habilita por tiempo <b>en el nivel</b>: Thunder a los 12 meses, Storm a los 6.
-    </div></div>`;
-  if(g.aplican.length){
-    html+=tituloGrupoHardwareHtml('Ya aplican y no lo recibieron',g.aplican.length,'var(--green)');
-    html+=g.aplican.map(p=>filaElegibleHardwareHtml(p.nombre,
-      `${p.nivel} desde ${fmt(p.desde)} · ${p.meses} meses`,'var(--green)')).join('');
+  const filas=filasPanoramaHardware(g);
+  const reglas=`<div class="pn-reglas">
+    <span class="pn-regla">Tope <b>$${tope.toLocaleString('es-AR')}</b> por persona</span>
+    <span class="pn-regla">Thunder: <b>${MESES_HARDWARE_POR_NIVEL.Thunder} meses</b> en el nivel</span>
+    <span class="pn-regla">Storm: <b>${MESES_HARDWARE_POR_NIVEL.Storm} meses</b></span>
+  </div>`;
+  if(!filas.length){
+    return `${reglas}<div class="pn-vacio">Nadie en Thunder o Storm por ahora.</div>`;
   }
-  if(g.esperando.length){
-    html+=tituloGrupoHardwareHtml('Todavía no cumplen el tiempo',g.esperando.length,'var(--text3)');
-    html+=g.esperando.map(p=>filaElegibleHardwareHtml(p.nombre,
-      `${p.nivel} desde ${fmt(p.desde)} · aplica ${textoFaltaHardware(p.faltan)}`)).join('');
-  }
-  if(g.sinFecha.length){
-    html+=tituloGrupoHardwareHtml('Sin fecha de cambio de nivel registrada',g.sinFecha.length,'var(--chip-amber-text)');
-    html+=`<div style="font-size:11px;color:var(--text3);margin-bottom:6px">Están en un nivel que lo habilita, pero no hay registro de cuándo llegaron: hay que mirarlo a mano.</div>`;
-    html+=g.sinFecha.map(p=>filaElegibleHardwareHtml(p.nombre,
-      `${p.nivel} · requiere ${p.requisito} meses`,'var(--chip-amber-text)')).join('');
-  }
-  if(g.conSaldo.length){
-    html+=tituloGrupoHardwareHtml('Les queda saldo del tope',g.conSaldo.length,'var(--blue)');
-    html+=g.conSaldo.map(p=>filaElegibleHardwareHtml(p.nombre,
-      `usó $${p.usado.toLocaleString('es-AR')} · le quedan $${p.restante.toLocaleString('es-AR')}`,'var(--blue)')).join('');
-  }
-  if(g.agotaron.length){
-    html+=tituloGrupoHardwareHtml('Agotaron el tope',g.agotaron.length,'var(--text3)');
-    html+=g.agotaron.map(p=>filaElegibleHardwareHtml(p.nombre,
-      `usó $${p.usado.toLocaleString('es-AR')} de $${tope.toLocaleString('es-AR')} · no corresponde darle más`)).join('');
-  }
-  const total=g.aplican.length+g.esperando.length+g.sinFecha.length+g.conSaldo.length+g.agotaron.length;
-  if(!total) html+=`<div style="font-size:12px;color:var(--text3)">Nadie en Thunder o Storm por ahora.</div>`;
-  return html;
+  const s=resumenPanoramaHardware(g,tope);
+  const resumen=`<div class="pn-resumen">
+    <div class="pn-celda"><p class="pn-rot">En Thunder o Storm</p>
+      <p class="pn-num">${s.total}</p>
+      <p class="pn-pie">personas alcanzadas por el beneficio</p></div>
+    <div class="pn-celda"><p class="pn-rot">Listos para ofrecerles</p>
+      <p class="pn-num" style="color:var(--green)">${s.listos}</p>
+      <p class="pn-pie">${s.listos
+        ?`comprometen <strong>$${s.comprometido.toLocaleString('es-AR')}</strong> si se aprueban`
+        :'nadie cumple el tiempo todavía'}</p></div>
+    <div class="pn-celda"><p class="pn-rot">Ya usaron</p>
+      <p class="pn-num">$${s.usado.toLocaleString('es-AR')}</p>
+      <p class="pn-pie">${s.conGasto
+        ?`de $${s.asignado.toLocaleString('es-AR')} asignados a ${s.conGasto} ${s.conGasto===1?'persona':'personas'}`
+        :'nadie compró nada todavía'}</p></div>
+    <div class="pn-celda"><p class="pn-rot">Falta el dato</p>
+      <p class="pn-num"${s.sinFecha?' style="color:var(--chip-amber-text)"':''}>${s.sinFecha}</p>
+      <p class="pn-pie">${s.sinFecha
+        ?'sin fecha de cambio de nivel en Airtable'
+        :'todos tienen su fecha de nivel'}</p></div>
+  </div>`;
+  const visibles=filtro==='todos'?filas:filas.filter(p=>p.grupo===filtro);
+  const cuerpo=visibles.length
+    ?`<div class="pn-tabla-scroll"><table class="pn-tabla">
+        <thead><tr><th>Persona</th><th>Nivel</th><th>Situación</th><th>Detalle</th><th>Tope usado</th></tr></thead>
+        <tbody>${visibles.map(p=>filaPanoramaHardwareHtml(p,tope)).join('')}</tbody>
+      </table></div>`
+    :`<div class="pn-vacio">Nadie en este grupo.</div>`;
+  return `${reglas}${resumen}${tarjetasPanoramaHardwareHtml(g,filtro)}
+    <div class="pn-caja">${cuerpo}
+      <div class="pn-pie-tabla">${piePanoramaHardware(visibles,filas.length,filtro,tope)}</div>
+    </div>`;
+}
+// Tocar una tarjeta filtra la tabla sin volver a abrir el modal. Tocar la que
+// ya está activa vuelve a mostrarlas a todas, para no dejar a nadie encerrado
+// en un grupo sin botón de salida.
+function filtrarPanoramaHardware(id){
+  if(!benefDetalleActual) return;
+  benefDetalleActual.filtroHW=benefDetalleActual.filtroHW===id?'todos':id;
+  filtrarBenefDetalle();
 }
 
 // Editar un beneficio ya existente en el catálogo (no una asignación puntual
@@ -2131,6 +2200,96 @@ function panoramaHardwareBonus(opciones){
   grupos.conSaldo.sort((a,b)=>b.restante-a.restante);
   grupos.agotaron.sort((a,b)=>a.nombre.localeCompare(b.nombre));
   return grupos;
+}
+
+// Cuándo cumple el tiempo en el nivel. Con la fecha se puede agendar; "en 2
+// meses" obliga a rehacer la cuenta cada vez que se mira el modal.
+//
+// Usa la misma regla que mesesCumplidos —el mes se cumple el día— incluido el
+// caso en que ese día no existe en el mes de destino: quien pasó a Thunder un
+// 31 de enero cumple el mes el 1º de marzo, no el 28 de febrero, que es
+// exactamente lo que responde mesesCumplidos para esas fechas.
+function fechaAplicaHardware(desde,requisito){
+  const p=String(desde||'').split('-').map(Number);
+  const req=Number(requisito);
+  if(p.length!==3||p.some(n=>!n||isNaN(n))||!req||isNaN(req)) return '';
+  const [anioDesde,mesDesde,dia]=p;
+  const corridos=(mesDesde-1)+req;
+  const anio=anioDesde+Math.floor(corridos/12),mes=(corridos%12)+1;
+  const ultimoDelMes=new Date(Date.UTC(anio,mes,0)).getUTCDate();
+  if(dia<=ultimoDelMes){
+    return `${anio}-${String(mes).padStart(2,'0')}-${String(dia).padStart(2,'0')}`;
+  }
+  return new Date(Date.UTC(anio,mes,1)).toISOString().slice(0,10);
+}
+
+// Los cinco estados posibles, en un solo lugar: los usan las tarjetas que
+// filtran, el chip de cada fila y el conteo. Con la lista repetida en cada
+// lado, agregar un estado obligaba a tocar tres sitios y se desincronizaban.
+const GRUPOS_HARDWARE=[
+  {id:'aplican',rotulo:'Ya aplican',situacion:'Ya aplica',chip:'chip-verde'},
+  {id:'esperando',rotulo:'Por cumplir',situacion:'Por cumplir',chip:'chip-gris'},
+  {id:'sinFecha',rotulo:'Falta la fecha',situacion:'Falta el dato',chip:'chip-ambar'},
+  {id:'conSaldo',rotulo:'Les queda saldo',situacion:'Le queda saldo',chip:'chip-azul'},
+  {id:'agotaron',rotulo:'Agotaron el tope',situacion:'Agotó el tope',chip:'chip-gris'},
+];
+
+// Una fila por persona, con su estado adentro. Antes quien ya había comprado
+// algo salía DOS veces —en "personas usando este beneficio" con el monto suelto
+// y otra vez en "les queda saldo" con otro texto—, así que el mismo hecho se
+// leía como dos.
+function filasPanoramaHardware(panorama){
+  const g=panorama||{};
+  return GRUPOS_HARDWARE.flatMap(def=>(g[def.id]||[]).map(p=>({...p,grupo:def.id})));
+}
+
+// Los números de decisión: a cuántos les corresponde y cuánto compromete
+// aprobarlos. Estaban sólo implícitos en la cantidad de filas de cada grupo.
+function resumenPanoramaHardware(panorama,tope){
+  const filas=filasPanoramaHardware(panorama);
+  const t=Number(tope)||0;
+  const conGasto=filas.filter(p=>p.usado>0);
+  return {
+    total:filas.length,
+    listos:(panorama?.aplican||[]).length,
+    // Cada persona que ya aplica puede usar el tope entero: eso es lo que se
+    // compromete si se aprueban todas.
+    comprometido:(panorama?.aplican||[]).length*t,
+    usado:conGasto.reduce((s,p)=>s+(Number(p.usado)||0),0),
+    conGasto:conGasto.length,
+    asignado:conGasto.length*t,
+    sinFecha:(panorama?.sinFecha||[]).length,
+  };
+}
+
+// Qué dice la columna "Detalle" de cada fila, según su estado.
+function detallePanoramaHardware(p){
+  if(!p) return '';
+  if(p.grupo==='aplican')
+    return `<span class="pn-fuerte">${p.meses} meses</span> en ${escaparHtml(p.nivel)} · pide ${p.requisito}`;
+  if(p.grupo==='esperando'){
+    const cuando=fechaAplicaHardware(p.desde,p.requisito);
+    return `${p.meses} de ${p.requisito} meses · aplica ${cuando?`el <span class="pn-fuerte">${fmt(cuando)}</span>`:textoFaltaHardware(p.faltan)}`;
+  }
+  if(p.grupo==='sinFecha') return 'No hay registro del cambio de nivel';
+  // Para quien ya compró algo, el cuánto va en la columna del tope. Acá va lo
+  // que hay que hacer con eso, que es el dato que se viene a buscar.
+  if(p.grupo==='agotaron') return 'No corresponde darle más';
+  const restante=Number(p.restante)||0;
+  return restante
+    ?`Le quedan <span class="pn-fuerte">$${restante.toLocaleString('es-AR')}</span> para usar`
+    :'Le quedan $0 para usar';
+}
+
+// Cuánto del tope lleva usado, con barra. Ver el largo de la barra ahorra
+// leer dos cifras y restarlas.
+function topePanoramaHardwareHtml(p,tope){
+  const t=Number(tope)||0;
+  const usado=Number(p?.usado)||0;
+  if(!usado) return `<span class="pn-tope-txt">$${t.toLocaleString('es-AR')} disponibles</span>`;
+  const pct=t?Math.min(Math.round(usado/t*100),100):100;
+  return `<span class="pn-tope-txt">$${usado.toLocaleString('es-AR')} de $${t.toLocaleString('es-AR')}</span>
+    <span class="pn-barra"><span style="width:${pct}%"></span></span>`;
 }
 
 // Cuánto falta, en palabras. "en 1 mes" se lee mejor que "faltan 1 meses".

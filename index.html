@@ -2023,13 +2023,13 @@
 
 <!-- MODAL BENEFICIO — quién lo tiene -->
 <div class="modal-overlay" id="benef-detalle-overlay" onclick="cerrarBenefDetalleModal()" style="display:none;opacity:1;pointer-events:all">
-  <div class="modal" onclick="event.stopPropagation()" style="max-width:480px;width:95vw;padding:0;overflow:hidden">
+  <div class="modal" onclick="event.stopPropagation()" style="max-width:900px;width:95vw;padding:0;overflow:hidden">
     <div style="display:flex;justify-content:flex-end;padding:14px 16px 0;">
       <button onclick="cerrarBenefDetalleModal()" style="background:none;border:none;cursor:pointer;color:var(--text2);font-size:18px;line-height:1;padding:4px;border-radius:6px;"><i class="ti ti-x"></i></button>
     </div>
     <div style="padding:0 24px 24px;">
       <div id="benef-detalle-titulo" style="font-size:20px;font-weight:700;color:var(--text);margin-bottom:4px"></div>
-      <div style="font-size:13px;color:var(--text3);margin-bottom:12px">Quién tiene este beneficio</div>
+      <div id="benef-detalle-sub" style="font-size:13px;color:var(--text3);margin-bottom:12px">Quién tiene este beneficio</div>
       <div style="position:relative;margin-bottom:16px">
         <i class="ti ti-user-star" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text3);font-size:13px;pointer-events:none"></i>
         <select class="filter-select" id="benef-detalle-tem" onchange="filtrarBenefDetalle()" style="padding-left:28px;width:100%">

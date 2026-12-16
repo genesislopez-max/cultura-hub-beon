@@ -162,7 +162,8 @@ function renderCard(r,tipo){
   const f=r.fields,rol=f.Rol||'Otro';
   cacheChecklistFields[r.id]=f;
   const st=clState[r.id]||[];
-  const {comp,total,pct}=contarProgreso(tipo,rol,st);
+  const esQA=checklistEsQA(f.Persona);
+  const {comp,total,pct}=contarProgreso(tipo,rol,st,esQA);
   const rbc=rol==='Engineer'?'badge-blue':rol==='Core Team'?'badge-purple':rol==='Ambos'?'badge-amber':'badge-gray';
   const nombre=f.Persona||'—';
   // Datos en vivo desde Personas (con fallback al denormalizado en Checklist)
@@ -457,6 +458,24 @@ async function guardarDatosDenormalizados(checklistId,campos,nombre){
 // ítems distintos para Engineer y para Core Team (ver ITEMS_INGRESO_MAP), y
 // esta traducción la necesitan los dos lugares que crean tarjetas: la sincro
 // automática de Personas y el reingreso de un ex BEONer.
+// ¿Esta tarjeta de ingreso es de alguien con rol técnico Q&A? Se resuelve por
+// NOMBRE contra Personas, que es donde vive el rol técnico: el Checklist sólo
+// guarda el perfil (Engineer / Core Team / Otro), que no lo distingue.
+//
+// Si la persona no está en el cache, devuelve false: el paso no aparece. Es el
+// lado seguro — mostrarlo de más en una tarjeta que no corresponde correría la
+// posición de todo lo ya tildado.
+function checklistEsQA(nombrePersona){
+  const n=normalizarNombre(nombrePersona);
+  if(!n) return false;
+  const p=(cachePersonasRaw||[]).find(x=>normalizarNombre(x.fields?.Nombre)===n);
+  return !!p&&rolesTecnicos(p).some(esRolTecnicoQA);
+}
+// Lo mismo a partir del id de la tarjeta, para los lugares que sólo tienen eso.
+function esQADeChecklist(id){
+  return checklistEsQA((cacheChecklistFields[id]||{}).Persona);
+}
+
 function perfilChecklistDeRol(rol){
   if(rol==='Engineer') return 'Engineer';
   return (rol==='Core Team'||rol==='Manager'||rol==='Lead')?'Core Team':'Otro';
@@ -584,7 +603,7 @@ async function loadKanbanIngresos(){
   document.getElementById('bc-ingresos').textContent=recs.length;
 
   recs.forEach(r=>{
-    const items=getItems('Ingreso',r.fields.Rol||'Otro');
+    const items=getItems('Ingreso',r.fields.Rol||'Otro',checklistEsQA(r.fields.Persona));
     const saved=r.fields.ItemsCompletados?JSON.parse(r.fields.ItemsCompletados):[];
     clState[r.id]=items.map((_,i)=>saved[i]===true);
     recMeta[r.id]={tipo:'Ingreso',rol:r.fields.Rol||'Otro',fecha:r.fields.Fecha||'',etapa:r.fields.EstadoKanban||'Pre-ingreso'};
@@ -604,7 +623,7 @@ async function loadKanbanIngresos(){
   // Solo avanza, nunca retrocede: si alguien arrastró la tarjeta a mano a una
   // columna más adelantada, se respeta.
   for(const r of recs){
-    const etapaCalc=calcularEtapa('Ingreso',r.fields.Rol||'Otro',clState[r.id],'');
+    const etapaCalc=calcularEtapa('Ingreso',r.fields.Rol||'Otro',clState[r.id],'',checklistEsQA(r.fields.Persona));
     if(etapaCalc==='Onboarding completo' && r.fields.EstadoKanban!=='Onboarding completo'){
       await atPatch(`Checklist/${r.id}`,{EstadoKanban:etapaCalc}).catch(()=>{});
       r.fields.EstadoKanban=etapaCalc;
@@ -833,7 +852,7 @@ function openChecklistInline(id,nombre,tipo,rol,fecha,etapa){
   const fechaTitulo=tipo==='Egreso'?(ultimoDiaDeEgreso({fields:cacheChecklistFields[id]||{}})||fecha):fecha;
   document.getElementById('cl-subtitle').textContent=`${tipo} · ${rol}${fechaTitulo?' · '+fmt(fechaTitulo):''}`;
   renderClInfoBar(id);
-  const items=getItems(tipo,rol);
+  const items=getItems(tipo,rol,esQADeChecklist(id));
   if(!clState[id]) clState[id]=Array(items.length).fill(false);
   clState[id]=items.map((_,i)=>clState[id][i]===true);
   renderChecklistItemsInline(id,tipo,rol,fecha||'');
@@ -867,11 +886,12 @@ function renderClInfoBar(id){
 }
 
 function renderChecklistItemsInline(id,tipo,rol,fecha){
-  const items=getItemsMap(tipo,rol);
+  const esQA=esQADeChecklist(id);
+  const items=getItemsMap(tipo,rol,esQA);
   const etapas=tipo==='Egreso'?ETAPAS_EGRESO:ETAPAS_INGRESO;
   if(!clState[id]) clState[id]=Array(items.length).fill(false);
   clState[id]=items.map((_,i)=>clState[id][i]===true);
-  const {comp,total,pct}=contarProgreso(tipo,rol,clState[id]);
+  const {comp,total,pct}=contarProgreso(tipo,rol,clState[id],esQA);
   document.getElementById('cl-progress').textContent=`${comp}/${total} completados (${pct}%)`;
   document.getElementById('cl-progress').className=`badge ${pct===100?'badge-green':pct>0?'badge-amber':'badge-red'}`;
   let html='';
@@ -901,7 +921,7 @@ async function toggleItemInline(id,tipo,rol,fecha,idx){
   // Guardar en Airtable
   await atPatch(`Checklist/${id}`,{ItemsCompletados:JSON.stringify(clState[id])}).catch(()=>{});
   // Avance automático de etapa si corresponde
-  const etapaCalc=calcularEtapa(tipo,rol,clState[id],fecha);
+  const etapaCalc=calcularEtapa(tipo,rol,clState[id],fecha,esQADeChecklist(id));
   const recMeta_entry=recMeta[id];
   if(recMeta_entry&&etapaCalc!==recMeta_entry.etapa){
     await atPatch(`Checklist/${id}`,{EstadoKanban:etapaCalc}).catch(()=>{});
@@ -910,11 +930,12 @@ async function toggleItemInline(id,tipo,rol,fecha,idx){
   renderChecklistItemsInline(id,tipo,rol,fecha);
 }
 function renderChecklistItems(id,tipo,rol,fecha){
-  const items=getItemsMap(tipo,rol);
+  const esQA=esQADeChecklist(id);
+  const items=getItemsMap(tipo,rol,esQA);
   const etapas=tipo==='Egreso'?ETAPAS_EGRESO:ETAPAS_INGRESO;
   if(!clState[id]) clState[id]=Array(items.length).fill(false);
   clState[id]=items.map((_,i)=>clState[id][i]===true);
-  const {comp,total,pct}=contarProgreso(tipo,rol,clState[id]);
+  const {comp,total,pct}=contarProgreso(tipo,rol,clState[id],esQA);
   document.getElementById('detail-progress').textContent=`${comp}/${total} completados (${pct}%)`;
   document.getElementById('detail-progress').className=`badge ${pct===100?'badge-green':pct>0?'badge-amber':'badge-red'}`;
   let html='';
@@ -941,7 +962,7 @@ function renderChecklistItems(id,tipo,rol,fecha){
   document.getElementById('detail-items').innerHTML=html;
 }
 async function toggleItem(id,idx,tipo,rol,fecha){
-  const items=getItems(tipo,rol);
+  const items=getItems(tipo,rol,esQADeChecklist(id));
   if(!clState[id]) clState[id]=Array(items.length).fill(false);
   clState[id]=items.map((_,i)=>clState[id][i]===true);
   clState[id][idx]=!clState[id][idx];
@@ -952,7 +973,7 @@ async function toggleItem(id,idx,tipo,rol,fecha){
 
   await atPatch(`Checklist/${id}`,{ItemsCompletados:JSON.stringify(clState[id])}).catch(()=>{});
 
-  const etapaCalc=calcularEtapa(tipo,rol,clState[id],fecha);
+  const etapaCalc=calcularEtapa(tipo,rol,clState[id],fecha,esQADeChecklist(id));
   const etapaActual=recMeta[id]?.etapa;
   if(etapaCalc&&etapaCalc!==etapaActual){
     await atPatch(`Checklist/${id}`,{EstadoKanban:etapaCalc}).catch(()=>{});
@@ -966,7 +987,7 @@ async function toggleItem(id,idx,tipo,rol,fecha){
 // Actualiza solo la barra de progreso de una tarjeta ya renderizada en el kanban
 function updateCardProgress(id,tipo,rol){
   const st=clState[id]||[];
-  const {comp,total,pct}=contarProgreso(tipo,rol,st);
+  const {comp,total,pct}=contarProgreso(tipo,rol,st,esQADeChecklist(id));
   // Buscar la tarjeta en el DOM por data o por búsqueda de texto del nombre
   const allCards=document.querySelectorAll('.kanban-card');
   allCards.forEach(card=>{
@@ -1000,11 +1021,12 @@ async function loadChecklist(){
   tb.innerHTML=recs.map(r=>{
     const f=r.fields,tipo=f.Tipo||'Ingreso',rol=f.Rol||'Otro';
     cacheChecklistFields[r.id]=f;
-    const items=getItems(tipo,rol);
+    const esQA=checklistEsQA(f.Persona);
+    const items=getItems(tipo,rol,esQA);
     const saved=f.ItemsCompletados?JSON.parse(f.ItemsCompletados):[];
     clState[r.id]=items.map((_,i)=>saved[i]===true);
     recMeta[r.id]={tipo,rol,fecha:f.Fecha||'',etapa:f.EstadoKanban||''};
-    const {comp,total,pct}=contarProgreso(tipo,rol,clState[r.id]);
+    const {comp,total,pct}=contarProgreso(tipo,rol,clState[r.id],esQA);
     const eb=pct===100?'badge-green':pct>0?'badge-amber':'badge-red';
     const tb2=tipo==='Ingreso'?'badge-green':'badge-red';
     const rb=rol==='Engineer'?'badge-blue':rol==='Core Team'?'badge-purple':rol==='Ambos'?'badge-amber':'badge-gray';

@@ -128,12 +128,22 @@ const T={Personas:PERSONAS,Beneficios:BENEFICIOS,'Beneficios Asignados':ASIGNADO
       const caja=body.getBoundingClientRect();
       const b=fijo.getBoundingClientRect();
       const tarjeta=body.querySelector('.pn-tj').getBoundingClientRect();
+      // El encabezado de la tabla tiene que quedar justo debajo del bloque, no
+      // escondido atrás ni flotando en el medio.
+      const th=body.querySelector('.pn-tabla thead th');
+      const thTop=th?Math.round(th.getBoundingClientRect().top-caja.top):null;
       return {
         scrolleo:body.scrollTop,
         distanciaAlBorde:Math.round(b.top-caja.top),
         altoFijo:Math.round(b.height),
         altoCaja:body.clientHeight,
         tarjetaVisible:tarjeta.top>=caja.top-1&&tarjeta.bottom<=caja.bottom+1,
+        thTop,
+        thTexto:th?th.textContent.trim():'',
+        // Si la caja recortara el desborde a lo ancho en vez de dejarlo
+        // scrollear, la última columna quedaría inalcanzable.
+        ultimaColumnaAlcanzable:body.scrollWidth<=body.clientWidth
+          ||getComputedStyle(body).overflowX!=='visible',
       };
     })();
 
@@ -164,7 +174,8 @@ const T={Personas:PERSONAS,Beneficios:BENEFICIOS,'Beneficios Asignados':ASIGNADO
   if(r.alFondo.sinBloque) console.log('   (no hay bloque fijo)');
   else console.log(`   scrolleó ${r.alFondo.scrolleo}px · el bloque fijo quedó a `
     +`${r.alFondo.distanciaAlBorde}px del borde · ocupa ${r.alFondo.altoFijo}px de ${r.alFondo.altoCaja}px `
-    +`(${Math.round(r.alFondo.altoFijo/r.alFondo.altoCaja*100)}%)`);
+    +`(${Math.round(r.alFondo.altoFijo/r.alFondo.altoCaja*100)}%)`
+    +` · encabezado "${r.alFondo.thTexto}" en ${r.alFondo.thTop}px`);
   await browser.close();
 
   const fallas=[];
@@ -238,6 +249,18 @@ const T={Personas:PERSONAS,Beneficios:BENEFICIOS,'Beneficios Asignados':ASIGNADO
   // tabla que mirar, que es justamente lo que se vino a ver.
   if(!r.alFondo.sinBloque&&r.alFondo.altoFijo>r.alFondo.altoCaja*0.5)
     fallas.push(`el bloque fijo ocupa ${r.alFondo.altoFijo}px de ${r.alFondo.altoCaja}px de caja`);
+  // Y el encabezado de columnas, fijo justo debajo del bloque.
+  if(!r.alFondo.sinBloque){
+    if(r.alFondo.thTop===null)
+      fallas.push('no se encontró el encabezado de la tabla');
+    else if(Math.abs(r.alFondo.thTop-r.alFondo.altoFijo)>2)
+      fallas.push(`el encabezado quedó en ${r.alFondo.thTop}px y el bloque mide `
+        +`${r.alFondo.altoFijo}px: tendría que quedar justo debajo`);
+    if(r.alFondo.thTexto!=='Persona')
+      fallas.push('el encabezado fijo no es el de la tabla: "'+r.alFondo.thTexto+'"');
+    if(!r.alFondo.ultimaColumnaAlcanzable)
+      fallas.push('la última columna queda recortada sin forma de llegar a ella');
+  }
 
   // 8 · El filtro por TEM sigue andando
   if(!r.porTem.filas.length||r.porTem.filas.length>=11)

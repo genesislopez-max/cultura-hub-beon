@@ -977,6 +977,9 @@ textarea.field-input{resize:vertical;min-height:80px;}
 .pn-tabla tbody td{padding:10px 14px;border-bottom:1px solid var(--border);vertical-align:middle;}
 .pn-tabla tbody tr:last-child td{border-bottom:none;}
 .pn-persona{display:flex;align-items:center;gap:9px;}
+/* Desde cuándo está en el nivel. Va debajo del chip y no pegado a él: es
+   el contexto del nivel, no otro dato suelto en la misma línea. */
+.pn-desde{display:block;font-size:10.5px;color:var(--text3);margin-top:3px;white-space:nowrap;}
 .pn-detalle{font-size:12px;color:var(--text2);}
 .pn-fuerte{color:var(--text);font-weight:600;}
 .pn-tope{min-width:116px;}

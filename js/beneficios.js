@@ -773,7 +773,8 @@ function filaPanoramaHardwareHtml(p,tope){
   const def=GRUPOS_HARDWARE.find(d=>d.id===p.grupo)||{situacion:'—',chip:'chip-gris'};
   return `<tr>
     <td><span class="pn-persona">${avH(p.nombre)}${escaparHtml(p.nombre)}</span></td>
-    <td><span class="chip chip-nivel">${escaparHtml(p.nivel||'—')}</span></td>
+    <td><span class="chip chip-nivel">${escaparHtml(p.nivel||'—')}</span>${
+      p.desde?`<span class="pn-desde">desde ${fmt(p.desde)}</span>`:''}</td>
     <td><span class="chip ${def.chip}">${def.situacion}</span></td>
     <td class="pn-detalle">${detallePanoramaHardware(p)}</td>
     <td class="pn-tope">${topePanoramaHardwareHtml(p,tope)}</td>

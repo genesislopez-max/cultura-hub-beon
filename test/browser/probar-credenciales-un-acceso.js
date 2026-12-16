@@ -67,10 +67,10 @@ const T={Personas:PERSONAS,Beneficios:BENEFICIOS,'Beneficios Asignados':ASIGNADO
       abrirBenefDetalleModal(id,'Engineers');
       await esperar(300);
       const body=document.getElementById('benef-detalle-body');
-      const encabezado=lim(body.children[0]);
-      const filas=[...body.children].slice(1)
-        .filter(el=>el.querySelector('.avatar'))
-        .map(el=>lim(el));
+      // El contenido del modal pasó de una lista de divs a una tabla: la
+      // cuenta va arriba y cada persona es un <tr>.
+      const encabezado=lim(body.querySelector('.pn-cuenta'));
+      const filas=[...body.querySelectorAll('.pn-tabla tbody tr')].map(lim);
       cerrarBenefDetalleModal();
       await esperar(150);
       return {encabezado,filas};

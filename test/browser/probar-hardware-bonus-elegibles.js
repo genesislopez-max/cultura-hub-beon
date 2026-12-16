@@ -85,18 +85,26 @@ const T={Personas:PERSONAS,Beneficios:BENEFICIOS,'Beneficios Asignados':ASIGNADO
     await esperar(700);
 
     // El modal del beneficio, como lo abre un click en su tarjeta del catálogo.
+    // Abre filtrado en "ya aplican", así que se pide "Todas" para ver a todos.
     abrirBenefDetalleModal('bHW','Engineers');
     await esperar(300);
+    filtrarPanoramaHardware('todos');
+    await esperar(300);
     const body=document.getElementById('benef-detalle-body');
-    const texto=(body.textContent||'').replace(/\s+/g,' ').trim();
-    // Cada título de grupo con las filas que lo siguen.
+    // innerText y no textContent: el "desde ..." es un bloque debajo del chip
+    // de nivel, y textContent los pega sin separación ("Thunderdesde 16 de…").
+    const lim=e=>((e?.innerText)||(e?.textContent)||'').replace(/\s+/g,' ').trim();
+    // El contenido pasó de bloques apilados a una tabla con una fila por
+    // persona: el grupo ahora es el chip de la columna "Situación". Se agrupa
+    // por ese chip para seguir verificando lo mismo.
     const bloques={};
-    let actual=null;
-    [...body.children].forEach(el=>{
-      const t=(el.textContent||'').replace(/\s+/g,' ').trim();
-      if(/^[A-ZÁÉÍÓÚÑ].*\(\d+\)$/.test(t)&&el.style.textTransform==='uppercase'){ actual=t; bloques[actual]=[]; return; }
-      if(actual&&el.querySelector('.avatar')) bloques[actual].push(t);
+    [...body.querySelectorAll('.pn-tabla tbody tr')].forEach(tr=>{
+      const situacion=lim(tr.children[2]);
+      (bloques[situacion]=bloques[situacion]||[]).push(lim(tr));
     });
+    // Los conteos de cada grupo ahora viven en las tarjetas de arriba.
+    const tarjetas=[...body.querySelectorAll('.pn-tj')].map(lim);
+    const texto=lim(body)+' '+tarjetas.join(' ');
     cerrarBenefDetalleModal();
 
     // Y el aviso al asignárselo a quien ya agotó el tope.
@@ -118,10 +126,11 @@ const T={Personas:PERSONAS,Beneficios:BENEFICIOS,'Beneficios Asignados':ASIGNADO
     const avisoLimpio=document.getElementById('f-ba-ya-tiene');
     const hayAvisoLimpio=avisoLimpio&&avisoLimpio.style.display!=='none'&&(avisoLimpio.textContent||'').trim();
 
-    return {texto,bloques,avisoAgotado,hayAvisoLimpio:!!hayAvisoLimpio};
+    return {texto,bloques,tarjetas,avisoAgotado,hayAvisoLimpio:!!hayAvisoLimpio};
   });
 
-  console.log('── Bloques del modal ──');
+  console.log('── Tarjetas ──\n   '+r.tarjetas.join(' | '));
+  console.log('── Filas por situación ──');
   Object.entries(r.bloques).forEach(([t,filas])=>{
     console.log('   '+t);
     filas.forEach(f=>console.log('      · '+f));
@@ -136,35 +145,38 @@ const T={Personas:PERSONAS,Beneficios:BENEFICIOS,'Beneficios Asignados':ASIGNADO
   const en=(re,nombre)=>filasDe(re).some(f=>f.includes(nombre));
 
   // 1 · La regla se explica en el propio modal
-  if(!/Thunder a los 12 meses/.test(r.texto)||!/Storm a los 6/.test(r.texto))
+  if(!/Thunder: 12 meses/.test(r.texto)||!/Storm: 6 meses/.test(r.texto))
     fallas.push('el modal no explica la regla de habilitación');
 
   // 2 · Quiénes ya aplican, con desde cuándo
-  const aplican=bloque(/Ya aplican/);
+  const aplican=bloque(/Ya aplica/);
   if(!aplican) fallas.push('no está el grupo de los que ya aplican');
-  if(!en(/Ya aplican/,'Ana Thunder')) fallas.push('Thunder con 18 meses no figura como que aplica');
-  if(!en(/Ya aplican/,'Bruno Storm')) fallas.push('Storm con 9 meses no figura como que aplica');
-  if(aplican&&!/\(2\)/.test(aplican[0])) fallas.push('el contador de los que aplican no da 2: '+aplican[0]);
-  if(!filasDe(/Ya aplican/).some(f=>/Thunder desde/.test(f)))
-    fallas.push('no dice desde cuándo está en el nivel');
+  if(!en(/Ya aplica/,'Ana Thunder')) fallas.push('Thunder con 18 meses no figura como que aplica');
+  if(!en(/Ya aplica/,'Bruno Storm')) fallas.push('Storm con 9 meses no figura como que aplica');
+  if(!r.tarjetas.some(t=>/^2\s*Ya aplican$/.test(t)))
+    fallas.push('la tarjeta de los que aplican no cuenta 2: '+r.tarjetas.join(' | '));
+  if(!filasDe(/Ya aplica/).some(f=>/Thunder desde \d/.test(f)))
+    fallas.push('no dice desde cuándo está en el nivel: '+filasDe(/Ya aplica/).join(' | '));
 
   // 3 · Los que todavía no, con cuánto falta
-  if(!en(/Todavía no/,'Carla Espera')) fallas.push('Thunder con 3 meses no figura como que todavía no');
-  if(!en(/Todavía no/,'Diego Espera')) fallas.push('Storm con 2 meses no figura como que todavía no');
-  if(!filasDe(/Todavía no/).some(f=>/aplica en \d+ mes/.test(f)))
-    fallas.push('no dice cuánto falta: '+filasDe(/Todavía no/).join(' | '));
+  if(!en(/Por cumplir/,'Carla Espera')) fallas.push('Thunder con 3 meses no figura como que todavía no');
+  if(!en(/Por cumplir/,'Diego Espera')) fallas.push('Storm con 2 meses no figura como que todavía no');
+  if(!filasDe(/Por cumplir/).every(f=>/\d+ de \d+ meses/.test(f)))
+    fallas.push('no dice cuánto lleva de lo que se pide: '+filasDe(/Por cumplir/).join(' | '));
+  if(!filasDe(/Por cumplir/).every(f=>/aplica el \d+ de \w+ de 20\d\d/.test(f)))
+    fallas.push('no dice en qué fecha aplica: '+filasDe(/Por cumplir/).join(' | '));
 
   // 4 · El que no tiene fecha de cambio va aparte, no se lo da por cumplido
-  if(!en(/Sin fecha/,'Elena SinFecha')) fallas.push('quien no tiene registro de nivel no se lista aparte');
-  if(en(/Ya aplican/,'Elena SinFecha')) fallas.push('se da por cumplido a alguien sin fecha registrada');
+  if(!en(/Falta el dato/,'Elena SinFecha')) fallas.push('quien no tiene registro de nivel no se lista aparte');
+  if(en(/Ya aplica/,'Elena SinFecha')) fallas.push('se da por cumplido a alguien sin fecha registrada');
 
   // 5 · El tope
-  if(!en(/Agotaron/,'Fabio Agotado')) fallas.push('quien gastó 300+200=500 no figura como agotado');
-  if(!filasDe(/Agotaron/).some(f=>/no corresponde darle más/.test(f)))
+  if(!en(/Agotó el tope/,'Fabio Agotado')) fallas.push('quien gastó 300+200=500 no figura como agotado');
+  if(!filasDe(/Agotó el tope/).some(f=>/no corresponde darle más/i.test(f)))
     fallas.push('no se dice que no corresponde darle más');
-  if(!en(/queda saldo/,'Gina Parcial')) fallas.push('quien gastó una parte no figura con saldo');
-  if(!filasDe(/queda saldo/).some(f=>/\$380/.test(f)))
-    fallas.push('no dice cuánto saldo le queda (500-120): '+filasDe(/queda saldo/).join(' | '));
+  if(!en(/Le queda saldo/,'Gina Parcial')) fallas.push('quien gastó una parte no figura con saldo');
+  if(!filasDe(/Le queda saldo/).some(f=>/\$380/.test(f)))
+    fallas.push('no dice cuánto saldo le queda (500-120): '+filasDe(/Le queda saldo/).join(' | '));
 
   // 6 · Y no se cuela quien no corresponde
   if(/Hugo Ray/.test(r.texto)) fallas.push('se coló alguien de un nivel que no habilita el beneficio');

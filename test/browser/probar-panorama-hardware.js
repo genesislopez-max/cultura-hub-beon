@@ -152,8 +152,12 @@ const T={Personas:PERSONAS,Beneficios:BENEFICIOS,'Beneficios Asignados':ASIGNADO
     fallas.push('no arranca filtrado en "Ya aplican"');
   if(r.inicial.filas.length!==4)
     fallas.push(`al abrir muestra ${r.inicial.filas.length} filas, tendrían que ser los 4 que ya aplican`);
-  if(r.inicial.scroll>0)
-    fallas.push(`sigue habiendo ${r.inicial.scroll}px de scroll al abrir`);
+  // No se exige scroll cero —depende del alto de fila y del viewport— sino que
+  // la vista por defecto entre sin recorrerla: antes eran 744px, 2,8 veces la
+  // caja. Un margen de 40px cubre un renglón que se desborde sin dejar pasar
+  // una regresión de verdad.
+  if(r.inicial.scroll>40)
+    fallas.push(`la vista por defecto pide ${r.inicial.scroll}px de scroll`);
 
   // 2 · Los números de decisión están arriba
   const res=r.inicial.resumen.join(' ');

@@ -1,4 +1,32 @@
 const PAG_SIZE=50;
+// ─── El paso del canal de Q&A ────────────────────────────────────────────────
+//
+// Q&A no es un rol EN EMPRESA: quien entra de Q&A entra como Engineer y lleva
+// "QA" en Rol técnico, que es un campo de texto libre y multivalor. Por eso se
+// reconoce con tolerancia en vez de comparar contra una lista cerrada: en
+// Airtable puede figurar como QA, Q&A, QA Engineer, Automation QA o Quality
+// Assurance, y todas son la misma persona.
+//
+// No alcanza con buscar "qa" adentro del texto: "Kafka" lo contiene. Se mira
+// la forma compacta para los que son sólo eso ("Q&A" → "qa"), y por palabra
+// para los compuestos ("Automation QA").
+function esRolTecnicoQA(rol){
+  const base=String(rol||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const compacto=base.replace(/[^a-z0-9]/g,'');
+  if(!compacto) return false;
+  if(compacto==='qa') return true;
+  if(base.includes('quality')) return true;
+  return base.split(/[^a-z0-9]+/).includes('qa');
+}
+// El canal al que hay que agregarlo. Vacío hasta que se defina cuál es: sin
+// nombre el paso igual aparece y se entiende, con nombre lo dice exacto.
+const CANAL_QA='';
+function textoPasoCanalQA(){
+  const c=String(CANAL_QA||'').trim();
+  return c?`Agregar a ${c.startsWith('#')?c:'#'+c} en Slack`
+          :'Agregar al canal de Q&A en Slack';
+}
+
 // ─── CHECKLIST MAP ────────────────────────────────────────────────────────────
 const ITEMS_INGRESO_MAP=[
   {t:'Agregar al doc de Rewards Program',                                                                                              e:'Pre-ingreso',    r:['todos'],         l:'https://docs.google.com/spreadsheets/d/1VzmvwzYDnBwEOfaai40kzZEbY_M311rpRI-YHndTOWc/edit?gid=304848196#gid=304848196'},
@@ -25,6 +53,10 @@ const ITEMS_INGRESO_MAP=[
   {t:'Agregar al Notion de Core Team',                                                                                                 e:'Primer día',     r:['Core Team','Ambos'], l:'https://www.notion.so/beon-tech/Core-Team-2ca8838de13e4cd38406066d73963f19'},
   {t:'Enviar 14 Lecciones Esenciales a la semana de ingresar',                                                                         e:'Primera semana', r:['Core Team','Ambos']},
   {t:'Revisar LinkedIn del BEONer — si no está actualizado, solicitar actualización por Slack y dejar registro en Trello',              e:'Primera semana', r:['Engineer','Ambos'], l:'https://www.notion.so/beon-tech/Cambio-de-empleo-en-LinkedIn-2d8e4b56540b80eb9d77d6c2b3d03c4f'},
+  // Sólo para quien entra con rol técnico Q&A (soloQA). Va ÚLTIMO a propósito:
+  // ItemsCompletados guarda posiciones, así que un paso en el medio correría
+  // todo lo ya tildado. Último, aparecer o no sólo mueve su propia posición.
+  {t:textoPasoCanalQA(),                                                                                                               e:'Primer día', r:['todos'], soloQA:true},
 ];
 // Los "activo:false" se dejan en el array (no se borran) para no correr el
 // índice de los que ya estaban guardados en ItemsCompletados de checklists
@@ -55,32 +87,41 @@ const ITEMS_EGRESO_MAP=[
 const ETAPAS_INGRESO=['Pre-ingreso','Primer día','Primera semana','Onboarding completo'];
 const ETAPAS_EGRESO=['Aviso dado','En proceso','Offboarding completo'];
 
-function getItemsMap(tipo,rol){
+// `esQA` decide si entra el paso del canal de Q&A. Va como parámetro y no se
+// resuelve acá adentro porque constants.js no conoce el cache de Personas: lo
+// resuelve quien llama, con esQADeChecklist() en js/ingresos-egresos.js.
+//
+// IMPORTANTE: todos los lugares que miran la MISMA tarjeta tienen que pasar el
+// mismo valor. ItemsCompletados guarda posiciones, así que si la tarjeta del
+// kanban contara con el paso y el modal sin él, los tildes se correrían de
+// lugar entre una vista y la otra.
+function getItemsMap(tipo,rol,esQA){
   if(tipo==='Egreso') return ITEMS_EGRESO_MAP;
   const seen=new Set();
   return ITEMS_INGRESO_MAP.filter(it=>{
     const aplica=it.r.includes('todos')||it.r.includes(rol);
     if(!aplica||seen.has(it.t)) return false;
+    if(it.soloQA&&!esQA) return false;
     seen.add(it.t); return true;
   });
 }
-function getItems(tipo,rol){return getItemsMap(tipo,rol).map(it=>it.t);}
+function getItems(tipo,rol,esQA){return getItemsMap(tipo,rol,esQA).map(it=>it.t);}
 
 // Posiciones (dentro del array que devuelve getItemsMap) de los ítems vigentes.
 // Los ítems dados de baja (activo:false) se dejan en el array para no correr el
 // índice de los que ya estaban guardados en ItemsCompletados — simplemente se
 // excluyen de lo que se muestra y de lo que cuenta para el progreso.
-function getActiveIndexes(tipo,rol){
-  return getItemsMap(tipo,rol).reduce((a,it,idx)=>{if(it.activo!==false)a.push(idx);return a;},[]);
+function getActiveIndexes(tipo,rol,esQA){
+  return getItemsMap(tipo,rol,esQA).reduce((a,it,idx)=>{if(it.activo!==false)a.push(idx);return a;},[]);
 }
-function contarProgreso(tipo,rol,chk){
-  const idxs=getActiveIndexes(tipo,rol);
+function contarProgreso(tipo,rol,chk,esQA){
+  const idxs=getActiveIndexes(tipo,rol,esQA);
   const comp=idxs.filter(i=>chk&&chk[i]).length;
   return {comp,total:idxs.length,pct:idxs.length?Math.round(comp/idxs.length*100):0};
 }
 
-function calcularEtapa(tipo,rol,chk,fechaIngreso){
-  const items=getItemsMap(tipo,rol);
+function calcularEtapa(tipo,rol,chk,fechaIngreso,esQA){
+  const items=getItemsMap(tipo,rol,esQA);
   const etapas=tipo==='Egreso'?ETAPAS_EGRESO:ETAPAS_INGRESO;
   if(tipo==='Ingreso'&&fechaIngreso){
     const dias=Math.floor((new Date()-new Date(fechaIngreso+'T12:00:00'))/86400000);

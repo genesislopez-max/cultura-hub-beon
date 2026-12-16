@@ -1,0 +1,140 @@
+'use strict';
+// Quien entra con rol técnico Q&A lleva un paso más en el onboarding: agregarlo
+// al canal de Slack.
+//
+// Q&A no es un rol EN EMPRESA —entra como Engineer— sino un rol TÉCNICO, que en
+// Airtable es texto libre y multivalor. Por eso se reconoce con tolerancia: QA,
+// Q&A, QA Engineer, Automation QA, Quality Assurance.
+//
+// Lo delicado no es el paso: es que ItemsCompletados guarda POSICIONES. Un paso
+// que aparece para unos y no para otros corre esas posiciones si no está al
+// final, y los tildes ya guardados pasarían a señalar otra cosa.
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const vm=require('node:vm');
+const {loadApp}=require('../test-helpers/load-app');
+
+const ctx=loadApp(['constants.js','utils.js','state.js','personas.js']);
+const ITEMS=vm.runInContext('ITEMS_INGRESO_MAP',ctx);
+const ETAPAS=vm.runInContext('ETAPAS_INGRESO',ctx);
+
+// ── Reconocer el rol ──
+
+test('reconoce las grafías con las que se carga Q&A',()=>{
+  ['QA','Q&A','q.a.','qa','QA Engineer','Automation QA','QA/QC',
+   'Quality Assurance','quality assurance'].forEach(v=>
+    assert.equal(ctx.esRolTecnicoQA(v),true,`${v} tendría que reconocerse`));
+});
+
+test('no confunde a otros roles que contienen esas letras',()=>{
+  // Buscar "qa" adentro del texto convertiría a Kafka en QA.
+  ['Kafka','Aqua','DevOps','Backend','Frontend','Data','MERN','iOS','']
+    .forEach(v=>assert.equal(ctx.esRolTecnicoQA(v),false,`${v} NO es Q&A`));
+  assert.equal(ctx.esRolTecnicoQA(null),false);
+  assert.equal(ctx.esRolTecnicoQA(),false);
+});
+
+// ── El paso ──
+
+test('el paso existe y está en Primer día',()=>{
+  const paso=ITEMS.filter(it=>it.soloQA);
+  assert.equal(paso.length,1,'tendría que haber un solo paso de Q&A');
+  assert.equal(paso[0].e,'Primer día');
+  assert.ok(ETAPAS.includes(paso[0].e),'su etapa tiene que existir');
+});
+
+test('el paso va ÚLTIMO en el catálogo',()=>{
+  // Es lo que evita que aparecer o no corra la posición de los demás.
+  assert.equal(ITEMS[ITEMS.length-1].soloQA,true,
+    'el paso de Q&A tiene que ser el último de ITEMS_INGRESO_MAP');
+});
+
+test('sin canal definido el paso igual se entiende',()=>{
+  // El nombre del canal se carga después; el paso no espera por eso.
+  const t=ctx.textoPasoCanalQA();
+  assert.match(t,/canal de Q&A/);
+  assert.doesNotMatch(t,/undefined|null|##/);
+});
+
+// ── Quién lo ve ──
+
+const pasosDe=(rol,esQA)=>ctx.getItems('Ingreso',rol,esQA);
+
+test('aparece sólo para quien es Q&A',()=>{
+  const texto=ctx.textoPasoCanalQA();
+  assert.ok(pasosDe('Engineer',true).includes(texto),'un Engineer de Q&A lo ve');
+  assert.ok(!pasosDe('Engineer',false).includes(texto),'un Engineer que no es Q&A, no');
+});
+
+test('vale para cualquier perfil, no sólo Engineer',()=>{
+  // El perfil del checklist sale del rol EN EMPRESA; alguien de Q&A podría
+  // entrar cargado como Core Team u Otro y el paso corresponde igual.
+  const texto=ctx.textoPasoCanalQA();
+  ['Engineer','Core Team','Otro'].forEach(rol=>
+    assert.ok(pasosDe(rol,true).includes(texto),`${rol} de Q&A tendría que verlo`));
+});
+
+test('sin el dato no aparece: el lado seguro',()=>{
+  // Si no se sabe si es Q&A, mostrarlo de más correría posiciones guardadas.
+  assert.ok(!pasosDe('Engineer').includes(ctx.textoPasoCanalQA()));
+});
+
+test('no se cuela en el checklist de egreso',()=>{
+  assert.ok(!ctx.getItems('Egreso','—',true).includes(ctx.textoPasoCanalQA()));
+});
+
+// ── Lo que no se puede romper: las posiciones ya guardadas ──
+
+test('los pasos de siempre quedan en la misma posición',()=>{
+  // Es LA prueba de este cambio: alguien con el onboarding a medias no puede
+  // ver sus tildes corridos porque se agregó un paso.
+  const sinQA=pasosDe('Engineer',false);
+  const conQA=pasosDe('Engineer',true);
+  sinQA.forEach((paso,i)=>assert.equal(conQA[i],paso,
+    `el paso ${i} cambió: "${paso}" pasó a ser "${conQA[i]}"`));
+  assert.equal(conQA.length,sinQA.length+1,'sólo tendría que sumar uno');
+  assert.equal(conQA[conQA.length-1],ctx.textoPasoCanalQA());
+});
+
+test('el progreso guardado sigue significando lo mismo',()=>{
+  // Tres pasos tildados antes de que el de Q&A existiera.
+  const guardado=[true,true,true];
+  const antes=ctx.contarProgreso('Ingreso','Engineer',guardado,false);
+  const despues=ctx.contarProgreso('Ingreso','Engineer',guardado,true);
+  assert.equal(antes.comp,despues.comp,'los completados no pueden cambiar');
+  assert.equal(despues.total,antes.total+1,'sólo crece el total');
+});
+
+test('tildar el paso de Q&A no toca a los demás',()=>{
+  const items=ctx.getItems('Ingreso','Engineer',true);
+  const chk=Array(items.length).fill(false);
+  chk[items.length-1]=true;
+  const r=ctx.contarProgreso('Ingreso','Engineer',chk,true);
+  assert.equal(r.comp,1,'sólo tendría que contar el de Q&A');
+  // El total son los pasos VIGENTES: getItems también devuelve los dados de
+  // baja, que se dejan en el array para no correr posiciones guardadas.
+  assert.equal(r.total,ctx.getActiveIndexes('Ingreso','Engineer',true).length);
+});
+
+test('el paso de Q&A está vigente, no dado de baja',()=>{
+  // Si entrara como activo:false sumaría al catálogo sin verse nunca.
+  const items=ctx.getItems('Ingreso','Engineer',true);
+  const activos=ctx.getActiveIndexes('Ingreso','Engineer',true);
+  assert.ok(activos.includes(items.length-1),'el paso de Q&A tiene que contar');
+});
+
+// ── Y la etapa que se calcula sola ──
+
+test('el paso de Q&A cuenta para avanzar de etapa',()=>{
+  const items=ctx.getItems('Ingreso','Engineer',true);
+  const todos=Array(items.length).fill(true);
+  assert.equal(ctx.calcularEtapa('Ingreso','Engineer',todos,'',true),'Onboarding completo');
+});
+
+test('con el paso de Q&A sin tildar no se da por terminado el primer día',()=>{
+  const map=ctx.getItemsMap('Ingreso','Engineer',true);
+  const chk=map.map(it=>it.e!=='Primer día');
+  const etapa=ctx.calcularEtapa('Ingreso','Engineer',chk,'',true);
+  assert.notEqual(etapa,'Onboarding completo',
+    'falta un paso de Primer día: no puede estar completo');
+});

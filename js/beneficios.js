@@ -677,21 +677,58 @@ function abrirBenefDetalleModal(id,seccionGrupo){
     :'Quién tiene este beneficio';
   poblarSelectorTEM('benef-detalle-tem');
   document.getElementById('benef-detalle-tem').value='';
-  document.getElementById('benef-detalle-body').innerHTML=
-    contenidoBenefDetalle(r,seccionGrupo,'',benefDetalleActual.filtroHW);
+  pintarBenefDetalle('');
   document.getElementById('benef-detalle-overlay').style.display='flex';
 }
 function cerrarBenefDetalleModal(){
   document.getElementById('benef-detalle-overlay').style.display='none';
   benefDetalleActual=null;
+  soltarMedidorPanorama();
+}
+// Un solo lugar que pinta el cuerpo del modal: así la medida del bloque fijo
+// —de la que cuelga el encabezado de la tabla— se recalcula en cada render y
+// no sólo al abrirlo.
+function pintarBenefDetalle(temFiltro){
+  if(!benefDetalleActual) return;
+  document.getElementById('benef-detalle-body').innerHTML=contenidoBenefDetalle(
+    benefDetalleActual.r,benefDetalleActual.grupoFiltro,temFiltro,benefDetalleActual.filtroHW);
+  medirBloqueFijoPanorama();
 }
 // Re-renderiza el detalle abierto cuando se cambia el select de TEM, sin
 // volver a abrir el modal (benefDetalleActual guarda el beneficio/grupo vigente).
 function filtrarBenefDetalle(){
   if(!benefDetalleActual) return;
-  const temFiltro=document.getElementById('benef-detalle-tem')?.value||'';
-  document.getElementById('benef-detalle-body').innerHTML=contenidoBenefDetalle(
-    benefDetalleActual.r,benefDetalleActual.grupoFiltro,temFiltro,benefDetalleActual.filtroHW);
+  pintarBenefDetalle(document.getElementById('benef-detalle-tem')?.value||'');
+}
+
+// ── El encabezado de la tabla, fijo debajo del bloque del resumen ───────────
+//
+// El `top` del encabezado es el alto del bloque fijo, y ese alto no es un
+// número que se pueda escribir a mano: el resumen se reacomoda en una o dos
+// filas según el ancho, y las tarjetas también. Se mide y se vuelve a medir
+// cuando cambia.
+//
+// Si la medición fallara, el encabezado queda en top:0 y se esconde DEBAJO del
+// bloque, que tiene más z-index. Se pierde el encabezado, que es lo que había
+// antes — pero no queda flotando en el medio de la tabla, que sería peor.
+let medidorPanorama=null;
+function soltarMedidorPanorama(){
+  if(medidorPanorama){ medidorPanorama.disconnect(); medidorPanorama=null; }
+}
+function medirBloqueFijoPanorama(){
+  soltarMedidorPanorama();
+  const body=document.getElementById('benef-detalle-body');
+  if(!body) return;
+  const fijo=body.querySelector('.pn-fijo');
+  if(!fijo){ body.style.removeProperty('--pn-fijo-alto'); return; }
+  const medir=()=>body.style.setProperty('--pn-fijo-alto',
+    `${Math.round(fijo.getBoundingClientRect().height)}px`);
+  medir();
+  // El alto cambia al redimensionar la ventana aunque no se vuelva a pintar.
+  if(typeof ResizeObserver!=='undefined'){
+    medidorPanorama=new ResizeObserver(medir);
+    medidorPanorama.observe(fijo);
+  }
 }
 // La tabla que usan los beneficios que NO son Hardware Bonus. Antes era una
 // lista de divs con el detalle pegado a la derecha: con largos muy distintos

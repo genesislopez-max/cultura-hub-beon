@@ -18,13 +18,19 @@ function esRolTecnicoQA(rol){
   if(base.includes('quality')) return true;
   return base.split(/[^a-z0-9]+/).includes('qa');
 }
-// El canal al que hay que agregarlo. Vacío hasta que se defina cuál es: sin
-// nombre el paso igual aparece y se entiende, con nombre lo dice exacto.
-const CANAL_QA='';
-function textoPasoCanalQA(){
-  const c=String(CANAL_QA||'').trim();
-  return c?`Agregar a ${c.startsWith('#')?c:'#'+c} en Slack`
-          :'Agregar al canal de Q&A en Slack';
+// El canal de Q&A en Slack, por ID y no por nombre: el nombre de un canal se
+// puede cambiar y el ID no, así que el link sigue andando aunque lo renombren.
+// El paso dice "el canal de Q&A" en palabras —un ID no le dice nada a quien
+// hace el onboarding— y el ID va en el link, que abre el canal directo.
+const SLACK_WORKSPACE='https://beonstudio.slack.com';
+const CANAL_QA_ID='C0CLJAL7XRU';
+function textoPasoCanalQA(){ return 'Agregar al canal de Q&A en Slack'; }
+// Sólo arma el link si el ID tiene forma de ID de canal de Slack (C público,
+// G privado, seguido de mayúsculas y dígitos). Lo que no tenga esa forma no
+// llega a un href: mejor un paso sin link que un link roto.
+function linkCanalQA(idCanal=CANAL_QA_ID){
+  const id=String(idCanal||'').trim();
+  return /^[CG][A-Z0-9]{6,}$/.test(id)?`${SLACK_WORKSPACE}/archives/${id}`:'';
 }
 
 // ─── CHECKLIST MAP ────────────────────────────────────────────────────────────
@@ -56,7 +62,7 @@ const ITEMS_INGRESO_MAP=[
   // Sólo para quien entra con rol técnico Q&A (soloQA). Va ÚLTIMO a propósito:
   // ItemsCompletados guarda posiciones, así que un paso en el medio correría
   // todo lo ya tildado. Último, aparecer o no sólo mueve su propia posición.
-  {t:textoPasoCanalQA(),                                                                                                               e:'Primer día', r:['todos'], soloQA:true},
+  {t:textoPasoCanalQA(),                                                                                                               e:'Primer día', r:['todos'], soloQA:true, l:linkCanalQA()||undefined},
 ];
 // Los "activo:false" se dejan en el array (no se borran) para no correr el
 // índice de los que ya estaban guardados en ItemsCompletados de checklists

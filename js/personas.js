@@ -375,6 +375,11 @@ function reingresoVigente(r){
 // Ya cumplió su último día de trabajo (Fecha de egreso vencida) y no volvió —
 // deja de contar como activo en Personas, aunque el registro se mantiene en
 // Airtable.
+// OJO: esta regla tiene un espejo en Airtable, el campo fórmula `Estado` de
+// Personas (docs/airtable/formula-estado-personas.txt). Si se cambia acá, hay
+// que cambiar ese archivo Y volver a pegar la fórmula en Airtable.
+// test/formula-estado-personas.test.js falla si quedan desparejas, pero sólo
+// puede revisar el archivo del repo, no lo que está cargado en la base.
 function yaEgreso(r){
   const fe=r.fields['Fecha de egreso'];
   if(!fe) return false;

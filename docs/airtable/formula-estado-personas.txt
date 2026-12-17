@@ -1,0 +1,20 @@
+IF(
+  NOT({Fecha de egreso}),
+  "Activo",
+  IF(
+    IS_AFTER({Fecha de egreso}, TODAY()),
+    "Activo",
+    IF(
+      AND(
+        OR(
+          AND({Fecha de reingreso}, IS_AFTER({Fecha de reingreso}, {Fecha de egreso})),
+          AND({Fecha de ingreso}, IS_AFTER({Fecha de ingreso}, {Fecha de egreso}))
+        ),
+        NOT(AND({Fecha de reingreso}, IS_AFTER({Fecha de reingreso}, {Fecha de egreso}), IS_AFTER({Fecha de reingreso}, TODAY()))),
+        NOT(AND({Fecha de ingreso}, IS_AFTER({Fecha de ingreso}, {Fecha de egreso}), IS_AFTER({Fecha de ingreso}, TODAY())))
+      ),
+      "Activo",
+      "Ex BEONer"
+    )
+  )
+)

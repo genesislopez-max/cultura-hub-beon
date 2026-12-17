@@ -906,7 +906,12 @@ function renderChecklistItemsInline(id,tipo,rol,fecha){
     html+=its.map(it=>{
       const i=items.indexOf(it);
       const checked=clState[id][i]===true;
-      const lnk=it.l?` <a href="${it.l}" target="_blank" style="color:var(--blue);font-size:11px;margin-left:6px;text-decoration:none">↗ Link</a>`:'';
+      // El link vive ADENTRO de la fila, y la fila entera tilda el paso al
+      // hacerle click. Sin frenar la propagación, abrir el link también
+      // marcaba el paso como hecho —y lo guardaba en Airtable— sin que nadie lo
+      // hubiera tildado. renderChecklistItems() ya lo hacía bien; esta no.
+      // rel=noopener: la pestaña nueva no tiene por qué poder tocar el Hub.
+      const lnk=it.l?` <a href="${it.l}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--blue);font-size:11px;margin-left:6px;text-decoration:none">↗ Link</a>`:'';
       return`<div class="cl-item ${checked?'cl-item-done':''}" onclick="toggleItemInline('${id}','${tipo}','${rol}','${fecha}',${i})">
         <div class="cl-check ${checked?'cl-check-done':''}">${checked?'✓':''}</div>
         <span>${it.t}${lnk}</span>

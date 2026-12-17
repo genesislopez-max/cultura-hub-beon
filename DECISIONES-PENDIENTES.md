@@ -157,6 +157,13 @@ No son decisiones: es trabajo en Airtable que el Hub no puede hacer solo.
 
 - **Acceso al Hub cerrado por defecto.** Sin nivel explícito, no se entra. El TEM ve
   sólo Engineers; HR sigue viendo todo en Asistencia a Actividades.
+- **Reingresos en Airtable:** el botón Reingreso deja la Fecha de egreso (es el
+  registro de su paso anterior) y agrega la Fecha de reingreso. Para que la tabla
+  Personas muestre quién está activo, se usa un campo **fórmula** `Estado` que combina
+  las fechas con la misma regla que el Hub, en vez de que el Hub escriba un estado
+  aparte que podría desincronizarse. La fórmula y su explicación están en
+  `docs/airtable/`, y una prueba falla si la fórmula y la regla del Hub quedan
+  desparejas. Si alguna vez se cambia, hay que volver a pegarla en Airtable.
 - **Pluralsight / O'Reilly:** cada vez que se comparten las credenciales queda una
   asignación —eso no se toca, es el registro de qué pasó y cuándo—, pero el Hub las
   lee como **un acceso por persona**: la fecha que se muestra es la primera vez que

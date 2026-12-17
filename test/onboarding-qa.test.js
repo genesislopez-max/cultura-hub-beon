@@ -49,11 +49,25 @@ test('el paso va ÚLTIMO en el catálogo',()=>{
     'el paso de Q&A tiene que ser el último de ITEMS_INGRESO_MAP');
 });
 
-test('sin canal definido el paso igual se entiende',()=>{
-  // El nombre del canal se carga después; el paso no espera por eso.
+test('el paso dice el canal en palabras, no el ID',()=>{
+  // "Agregar a #C0CLJAL7XRU" no le dice nada a quien hace el onboarding.
   const t=ctx.textoPasoCanalQA();
   assert.match(t,/canal de Q&A/);
-  assert.doesNotMatch(t,/undefined|null|##/);
+  assert.doesNotMatch(t,/C0CLJAL7XRU|undefined|null|#/);
+});
+
+test('el paso lleva el link directo al canal',()=>{
+  const paso=ITEMS.find(it=>it.soloQA);
+  assert.equal(paso.l,'https://beonstudio.slack.com/archives/C0CLJAL7XRU');
+  assert.equal(ctx.linkCanalQA(),paso.l);
+});
+
+test('un ID que no tiene forma de canal no se convierte en link',()=>{
+  // Mejor un paso sin link que un link roto, o algo raro dentro de un href.
+  assert.match(ctx.linkCanalQA('C0CLJAL7XRU'),/\/archives\/C0CLJAL7XRU$/);
+  assert.match(ctx.linkCanalQA('G0ABCDEFG'),/\/archives\/G0ABCDEFG$/,'un canal privado también vale');
+  ['','#qa','qa-team','C0CL"><script>','javascript:alert(1)','U02P92EEQ2H']
+    .forEach(id=>assert.equal(ctx.linkCanalQA(id),'',`"${id}" no es un ID de canal`));
 });
 
 // ── Quién lo ve ──

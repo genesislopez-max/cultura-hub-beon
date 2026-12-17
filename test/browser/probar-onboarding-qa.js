@@ -80,6 +80,9 @@ const T={Personas:PERSONAS,Checklist:CHECKLIST,Beneficios:[],'Beneficios Asignad
         // Sin texto que buscar no "tiene el paso": includes('') da siempre
         // true y el chequeo reportaría que todos lo tienen.
         tienePaso:!!textoPaso&&lim(document.getElementById('cl-items')).includes(textoPaso),
+        // El link al canal, si está: el href de algún <a> que lleve a Slack.
+        linkCanal:([...document.querySelectorAll('#cl-items a[href*="slack.com/archives/"]')]
+          .map(a=>a.getAttribute('href'))[0])||'',
       };
       closeChecklistOverlay();
       await esperar(150);
@@ -117,6 +120,17 @@ const T={Personas:PERSONAS,Checklist:CHECKLIST,Beneficios:[],'Beneficios Asignad
     const m=r.modales[n];
     if(!m) fallas.push(`no se abrió el checklist de ${n}`);
     else if(m.tienePaso) fallas.push(`${n} NO es Q&A y le aparece el paso del canal`);
+  });
+
+  // 2b · Y el paso lleva el link directo al canal de Q&A
+  if(r.textoPaso) QA.forEach(n=>{
+    const m=r.modales[n];
+    if(m&&m.linkCanal!=='https://beonstudio.slack.com/archives/C0CLJAL7XRU')
+      fallas.push(`el paso de ${n} no linkea al canal de Q&A: "${m.linkCanal}"`);
+  });
+  NO_QA.forEach(n=>{
+    const m=r.modales[n];
+    if(m&&m.linkCanal) fallas.push(`${n} no es Q&A y tiene el link al canal`);
   });
 
   // 3 · Lo que de verdad importa: la tarjeta y el modal cuentan lo mismo.

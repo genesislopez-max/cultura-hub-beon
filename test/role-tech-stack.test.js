@@ -115,3 +115,25 @@ test('Un error de permisos no se disfraza aunque nombre a Role', async()=>{
   conAirtableFalso(ctx,()=>{ const e=new Error('sin permiso "Role"'); e.status=403; throw e; });
   await assert.rejects(ctx.guardarPersonaAirtable('POST','Personas',{Role:'QA'}),/permiso/);
 });
+
+// ─── Catálogo ────────────────────────────────────────────────────────────────
+test('El catálogo tiene los 18 roles y las 139 tecnologías, sin repetidos', ()=>{
+  const ctx=app();
+  const roles=vm.runInContext('ROLES_CATALOGO',ctx), tec=vm.runInContext('TECH_STACK_CATALOGO',ctx);
+  assert.equal(roles.length,18);
+  assert.equal(tec.length,139);
+  for(const lista of [roles,tec]){
+    const vistos=new Set(lista.map(x=>x.toLowerCase()));
+    assert.equal(vistos.size,lista.length,'hay valores repetidos');
+    assert.ok(lista.every(x=>x===x.trim()&&x),'hay valores vacíos o con espacios');
+  }
+  assert.equal(roles[0],'Full Stack Engineer');
+  assert.equal(tec[0],'React');
+});
+
+test('El paso de Q&A del onboarding reconoce los tres roles de QA del catálogo, y solo esos', ()=>{
+  const ctx=app();
+  const roles=vm.runInContext('ROLES_CATALOGO',ctx);
+  const qa=roles.filter(r=>ctx.esRolTecnicoQA(r));
+  assert.equal(qa.join('|'),'QA Engineer|QA Automation|QA Manual');
+});

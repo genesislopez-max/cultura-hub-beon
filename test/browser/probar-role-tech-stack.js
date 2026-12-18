@@ -4,11 +4,12 @@
 // renombrada a "Role" (todavía selección múltiple, como quedó tras renombrar):
 //  1. La tabla de Engineers muestra el Role y, debajo, el Tech Stack.
 //  2. El filtro de Tech Stack filtra.
-//  3. En "Nuevo ingreso", tildar un segundo Role destilda el primero.
+//  3. En "Nuevo ingreso", Role es un select con el catálogo cerrado (18).
 //  4. Lo que se manda a Airtable: Role como lista (la columna es múltiple) y
 //     Tech Stack como lista, con esos nombres de columna exactos.
 //  5. Si Airtable rechaza "Tech Stack", la persona se guarda igual sin ese
 //     campo y el aviso lo dice: un alta no se puede trabar por esa columna.
+//  6. Editar a alguien con varios valores viejos sin tocar Role no los pisa.
 'use strict';
 const {lanzar,urlDelHub}=require('./_comun');
 
@@ -21,6 +22,7 @@ const T={
     persona('p1','Camila Ríos',['QA'],['Cypress','Playwright']),
     persona('p2','Lucía Fernández',['Backend'],['Node','AWS']),
     persona('p3','Martina Paz',null,['React']),
+    persona('p4','Tomás Herrera',['QA','MERN'],null),
   ],
   Beneficios:[],'Beneficios Asignados':[],'Presupuesto Loyalty':[],Proyectos:[],Checklist:[],
   Capacitaciones:[],'Ambassador Week':[],'Off Sites':[],'Get Together':[],
@@ -70,18 +72,18 @@ async function cargarIngreso(page){
     _openFormModal(FORMS.ingresos);
     await new Promise(r=>setTimeout(r,200));
     document.getElementById('f-per-nombre').value='Ana Nueva';
-    const role=document.getElementById('f-per-roltec');
+    const role=document.getElementById('f-per-role');
     const stack=document.getElementById('f-per-stack');
     if(!role||!stack) return {error:`falta el campo ${!role?'Role':'Tech Stack'} en el form`};
+    const opcionesRole=[...role.options].map(o=>o.value).filter(Boolean);
+    role.value='Backend Engineer'; role.dispatchEvent(new Event('change'));
     const chip=(cont,valor)=>[...cont.querySelectorAll('input[type=checkbox]')].find(c=>c.value===valor);
-    chip(role,'QA')?.click();
-    chip(role,'Backend')?.click();
     chip(stack,'Cypress')?.click();
-    document.getElementById('f-per-stack-nuevo').value='Kafka';
-    const marcadosRole=[...role.querySelectorAll('input:checked')].map(c=>c.value);
+    document.getElementById('f-per-stack-nuevo').value='Mi Stack Nuevo';
+    const marcadosRole=[role.value];
     await saveRecord();
     await new Promise(r=>setTimeout(r,300));
-    return {marcadosRole,toast:document.getElementById('toast').textContent};
+    return {marcadosRole,opcionesRole,toast:document.getElementById('toast').textContent};
   });
 }
 
@@ -122,10 +124,13 @@ async function cargarIngreso(page){
     console.log('Alta normal:',r,posts);
     if(r.error) fallas.push(r.error);
     else{
-      if(r.marcadosRole.join(',')!=='Backend') fallas.push(`Role debería quedar solo en Backend, quedó: ${r.marcadosRole}`);
+      // Role es una lista cerrada: el select ofrece exactamente el catálogo.
+      if(r.opcionesRole.length!==18||r.opcionesRole[0]!=='Full Stack Engineer')
+        fallas.push(`el select de Role no ofrece el catálogo de 18: ${r.opcionesRole.length} opciones`);
+      if(r.marcadosRole.join(',')!=='Backend Engineer') fallas.push(`no se pudo elegir Backend Engineer: ${r.marcadosRole}`);
       const f=posts[0]||{};
-      if(JSON.stringify(f.Role)!=='["Backend"]') fallas.push(`Role mandado: ${JSON.stringify(f.Role)} (esperado ["Backend"])`);
-      if(JSON.stringify(f['Tech Stack'])!=='["Cypress","Kafka"]') fallas.push(`Tech Stack mandado: ${JSON.stringify(f['Tech Stack'])}`);
+      if(JSON.stringify(f.Role)!=='["Backend Engineer"]') fallas.push(`Role mandado: ${JSON.stringify(f.Role)} (esperado ["Backend Engineer"])`);
+      if(JSON.stringify(f['Tech Stack'])!=='["Cypress","Mi Stack Nuevo"]') fallas.push(`Tech Stack mandado: ${JSON.stringify(f['Tech Stack'])}`);
       if('Rol técnico' in f) fallas.push('todavía escribe en "Rol técnico"');
     }
     if(errores.length) fallas.push('errores en la página: '+errores.join(' | '));
@@ -143,6 +148,27 @@ async function cargarIngreso(page){
         fallas.push(`debería reintentar una vez sin Tech Stack: ${JSON.stringify(posts)}`);
       if(!/sin Tech Stack/.test(r.toast)) fallas.push(`el aviso no dice qué quedó sin guardar: "${r.toast}"`);
     }
+    if(errores.length) fallas.push('errores en la página: '+errores.join(' | '));
+    await browser.close();
+  }
+
+  // ── 6: editar a alguien con varios valores viejos sin tocar Role ──
+  {
+    const {browser,page,posts,errores}=await abrirHub(false);
+    const r=await page.evaluate(async()=>{
+      abrirEdicionPersona('Tomás Herrera');
+      await new Promise(r=>setTimeout(r,200));
+      const aviso=document.getElementById('f-per-role-aviso')?.textContent||'';
+      const sel=document.getElementById('f-per-role')?.value;
+      await saveRecord();
+      await new Promise(r=>setTimeout(r,300));
+      return {aviso,sel};
+    });
+    console.log('Edición de Tomás (QA + MERN):',r,posts);
+    const f=posts[0]||{};
+    if(!posts.length) fallas.push('la edición de Tomás no guardó nada');
+    else if('Role' in f) fallas.push(`editar sin tocar Role no debería pisar sus dos valores: mandó ${JSON.stringify(f.Role)}`);
+    if(!/QA, MERN/.test(r.aviso)) fallas.push(`falta el aviso de valores viejos: "${r.aviso}"`);
     if(errores.length) fallas.push('errores en la página: '+errores.join(' | '));
     await browser.close();
   }

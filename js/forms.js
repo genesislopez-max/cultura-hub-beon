@@ -144,11 +144,11 @@ function buildPersonaCompletaHTML(v={},mostrarEgreso=false,ocultarNivel=false){
 </div>
 <div class="field-group"><label class="field-label">Role</label>
   ${buildRolesTecnicosHTML(v)}
-  <div class="field-hint" style="font-size:11px;color:var(--text3);padding:4px 0 0">Qué hace la persona: uno solo (ej: Backend, QA). Distinto del rol en empresa: lo llevan los Engineers y también quien en Core Team tenga un perfil técnico.</div>
+  <div class="field-hint" style="font-size:11px;color:var(--text3);padding:4px 0 0">Qué hace la persona: uno solo, de la lista. Distinto del rol en empresa: lo llevan los Engineers y también quien en Core Team tenga un perfil técnico.</div>
 </div>
 <div class="field-group"><label class="field-label">Tech Stack</label>
   ${buildTechStackHTML(v)}
-  <div class="field-hint" style="font-size:11px;color:var(--text3);padding:4px 0 0">Con qué trabaja. Se puede marcar más de uno (ej: MERN, iOS, Kafka).</div>
+  <div class="field-hint" style="font-size:11px;color:var(--text3);padding:4px 0 0">Con qué trabaja. Se puede marcar más de uno. Escribí en el buscador para encontrarlo; si no está, Enter lo agrega.</div>
 </div>
 ${ocultarNivel?'':`<div class="field-group"><label class="field-label">Nivel Loyalty</label>
   <select class="field-input" id="f-per-nivel">
@@ -899,42 +899,54 @@ function textoFeedbackSlack(categoria,usuario,mensaje){
   return `${FEEDBACK_EMOJI[cat]||'💬'} *Nuevo feedback en el Hub — ${cat}*\n${quien}\n${cita}`;
 }
 
-// ─── ROLE Y TECH STACK (chips) ────────────────────────────────────────────────
-// Los dos campos usan el mismo componente: chips con las opciones ya cargadas
-// —el catálogo lo arma el equipo completando el campo, no una lista fija en el
-// código— más un input que busca y, si no hay coincidencia, agrega uno nuevo.
-//
-// Role es UNO por persona: tildar uno destilda los demás. Si alguien quedó con
-// varios de la época de "Rol técnico", se muestran todos tildados y no se
-// toca nada hasta que se elija uno: el Hub no decide por su cuenta cuál borrar.
+// ─── ROLE Y TECH STACK ───────────────────────────────────────────────────────
+// Tech Stack usa chips: varias opciones, un input que busca y, si no hay
+// coincidencia, agrega una nueva con Enter. Role es un select (ver abajo).
 const CHIPS_PERSONA={
-  'f-per-roltec':{unico:true,  nombre:'role',  placeholder:'Buscar o agregar (ej: Backend, QA)'},
-  'f-per-stack': {unico:false, nombre:'stack', placeholder:'Buscar o agregar (ej: MERN, iOS, Kafka)'},
+  'f-per-stack':{placeholder:'Buscar o agregar (ej: React, AWS, Cypress)'},
 };
 function buildChipsPersonaHTML(id,actuales,cargados){
   const cfg=CHIPS_PERSONA[id];
   // Los que ya tiene esta persona van primero aunque no estén en el catálogo
   // (por ejemplo si se los cargaron a mano en Airtable con otro nombre).
   const opciones=[...new Set([...actuales,...cargados])];
-  const tipo=cfg.unico?'radio-like':'multi';
-  const chip=t=>`<label class="roltec-chip"><input type="checkbox" value="${escaparHtml(t)}"${actuales.includes(t)?' checked':''} onchange="chipPersonaCambio('${id}',this)">${escaparHtml(t)}</label>`;
-  const aviso=cfg.unico&&actuales.length>1
-    ?`Tiene ${actuales.length} valores de cuando era "Rol técnico". Dejá tildado solo su rol y pasá el resto a Tech Stack.`:'';
-  return`<div id="${id}" data-roltec="1" data-tipo="${tipo}">
+  const chip=t=>`<label class="roltec-chip"><input type="checkbox" value="${escaparHtml(t)}"${actuales.includes(t)?' checked':''}>${escaparHtml(t)}</label>`;
+  return`<div id="${id}" data-roltec="1">
     <div class="roltec-chips">${opciones.map(chip).join('')}<button type="button" class="roltec-otro" onclick="enfocarChipNuevo('${id}')" title="Cargar uno que todavía no está en la lista">+ Otro</button></div>
     <input class="field-input" id="${id}-nuevo" placeholder="${cfg.placeholder}" style="margin-top:8px" oninput="filtrarChipsPersona('${id}')" onkeydown="if(event.key==='Enter'){event.preventDefault();agregarChipPersona('${id}');}">
-    <div id="${id}-aviso" style="${aviso?'':'display:none;'}font-size:11px;color:var(--text3);padding:4px 0 0">${escaparHtml(aviso)}</div>
+    <div id="${id}-aviso" style="display:none;font-size:11px;color:var(--text3);padding:4px 0 0"></div>
   </div>`;
 }
-function buildRolesTecnicosHTML(v){ return buildChipsPersonaHTML('f-per-roltec',rolesTecnicos({fields:v||{}}),rolesTecnicosCargados()); }
-function buildTechStackHTML(v){ return buildChipsPersonaHTML('f-per-stack',techStack({fields:v||{}}),techStacksCargados()); }
-
-// En Role, tildar uno destilda los otros.
-function chipPersonaCambio(id,check){
-  if(!CHIPS_PERSONA[id]?.unico||!check.checked) return;
-  document.querySelectorAll(`#${id} input[type=checkbox]`).forEach(c=>{ if(c!==check) c.checked=false; });
-  const aviso=document.getElementById(`${id}-aviso`);
-  if(aviso) aviso.style.display='none';
+// Role: lista cerrada (ROLES_CATALOGO), uno solo → un select.
+// Lo que la persona ya tenga y no esté en el catálogo (de la época de "Rol
+// técnico", o cargado a mano en Airtable) se muestra igual, marcado, para no
+// perderlo al guardar sin querer.
+function buildRolesTecnicosHTML(v){
+  const actuales=rolesTecnicos({fields:v||{}});
+  const enCatalogo=x=>ROLES_CATALOGO.some(r=>r.toLowerCase()===String(x).toLowerCase());
+  const canonico=x=>ROLES_CATALOGO.find(r=>r.toLowerCase()===String(x).toLowerCase())||x;
+  const principal=canonico(actuales.find(enCatalogo)||actuales[0]||'');
+  const fuera=principal&&!enCatalogo(principal);
+  const opt=(val,txt)=>`<option value="${escaparHtml(val)}"${val===principal?' selected':''}>${escaparHtml(txt)}</option>`;
+  const avisos=[];
+  if(actuales.length>1) avisos.push(`Tenía ${actuales.join(', ')} de cuando era "Rol técnico". Elegí su rol y pasá lo demás a Tech Stack; si no tocás este campo, queda como está.`);
+  if(fuera) avisos.push(`"${principal}" no está en el catálogo: elegí el que corresponda.`);
+  return`<select class="field-input" id="f-per-role" data-inicial="${escaparHtml(principal)}" data-cantidad="${actuales.length}" onchange="document.getElementById('f-per-role-aviso').style.display='none'">
+    <option value="">Sin cargar</option>
+    ${fuera?opt(principal,`${principal} (fuera del catálogo)`):''}
+    ${ROLES_CATALOGO.map(r=>opt(r,r)).join('')}
+  </select>
+  <div id="f-per-role-aviso" style="${avisos.length?'':'display:none;'}font-size:11px;color:var(--amber);padding:4px 0 0">${escaparHtml(avisos.join(' '))}</div>`;
+}
+// Tech Stack: primero el catálogo (en el orden de People), después lo que
+// haya cargado fuera de él. Lo que ya tiene la persona va adelante de todo.
+function buildTechStackHTML(v){
+  const actuales=techStack({fields:v||{}});
+  const opciones=[...TECH_STACK_CATALOGO];
+  const yaEsta=x=>opciones.some(o=>o.toLowerCase()===x.toLowerCase());
+  techStacksCargados().forEach(x=>{ if(!yaEsta(x)) opciones.push(x); });
+  const elegidos=actuales.map(x=>opciones.find(o=>o.toLowerCase()===x.toLowerCase())||x);
+  return buildChipsPersonaHTML('f-per-stack',elegidos,opciones);
 }
 
 // "Otro" no abre nada aparte: lleva al mismo input, que es donde se escribe el
@@ -950,7 +962,6 @@ function enfocarChipNuevo(id){
     aviso.textContent='Escribí el nuevo y apretá Enter — queda disponible para el resto del equipo.';
   }
 }
-function enfocarRolTecnicoNuevo(){ enfocarChipNuevo('f-per-roltec'); }
 
 // Tipear filtra; si no queda ninguno, Enter lo crea. Los ya tildados no se
 // esconden nunca: perder de vista lo elegido es peor que un chip de más.
@@ -976,7 +987,6 @@ function filtrarChipsPersona(id){
     aviso.style.display='none';
   }
 }
-function filtrarRolesTecnicos(){ filtrarChipsPersona('f-per-roltec'); }
 
 // Suma lo escrito como un chip más, ya tildado. No se guarda nada acá: recién
 // se escribe cuando se guarda la persona.
@@ -993,16 +1003,13 @@ function agregarChipPersona(id){
     label.className='roltec-chip';
     check=document.createElement('input');
     check.type='checkbox'; check.value=valor;
-    check.setAttribute('onchange',`chipPersonaCambio('${id}',this)`);
     label.append(check,document.createTextNode(valor));
     cont.insertBefore(label,cont.querySelector('.roltec-otro'));
   }
   check.checked=true;
-  chipPersonaCambio(id,check);
   input.value='';
   filtrarChipsPersona(id); // vuelve a mostrar todos, ya sin el filtro escrito
 }
-function agregarRolTecnico(){ agregarChipPersona('f-per-roltec'); }
 
 // undefined = el form no tiene el campo, no se toca nada.
 function leerChipsPersona(id){
@@ -1010,16 +1017,21 @@ function leerChipsPersona(id){
   if(!cont) return undefined;
   const marcados=[...cont.querySelectorAll('input[type=checkbox]')].filter(c=>c.checked).map(c=>c.value);
   // Lo que quedó escrito y sin confirmar con Enter también cuenta: nadie
-  // debería perder lo que tipeó por no apretar una tecla. En Role reemplaza
-  // a lo tildado, porque va uno solo.
+  // debería perder lo que tipeó por no apretar una tecla.
   const pendiente=(document.getElementById(`${id}-nuevo`)?.value||'').trim();
-  if(pendiente&&!marcados.some(m=>m.toLowerCase()===pendiente.toLowerCase())){
-    if(CHIPS_PERSONA[id]?.unico) return [pendiente];
-    marcados.push(pendiente);
-  }
+  if(pendiente&&!marcados.some(m=>m.toLowerCase()===pendiente.toLowerCase())) marcados.push(pendiente);
   return marcados;
 }
-function leerRolesTecnicosForm(){ return leerChipsPersona('f-per-roltec'); }
+// Devuelve [] / [rol], o undefined si no hay que tocar Role: el form no tiene
+// el campo, o la persona tenía varios valores viejos y nadie cambió el select
+// (escribir uno solo borraría los otros sin que nadie lo haya decidido).
+function leerRolesTecnicosForm(){
+  const sel=document.getElementById('f-per-role');
+  if(!sel) return undefined;
+  const valor=sel.value||'';
+  if(Number(sel.dataset.cantidad||0)>1&&valor===(sel.dataset.inicial||'')) return undefined;
+  return valor?[valor]:[];
+}
 function leerTechStackForm(){ return leerChipsPersona('f-per-stack'); }
 
 // Arma los campos de Role y Tech Stack para Airtable.

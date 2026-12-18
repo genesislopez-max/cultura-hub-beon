@@ -10,6 +10,9 @@
 //  5. Si Airtable rechaza "Tech Stack", la persona se guarda igual sin ese
 //     campo y el aviso lo dice: un alta no se puede trabar por esa columna.
 //  6. Editar a alguien con varios valores viejos sin tocar Role no los pisa.
+//  7. Role tiene "Otro" para escribir uno que no esté en la lista; quien ya
+//     tiene un rol fuera de la lista lo ve ahí, y el buscador de Tech Stack
+//     está arriba de los chips.
 'use strict';
 const {lanzar,urlDelHub}=require('./_comun');
 
@@ -75,7 +78,7 @@ async function cargarIngreso(page){
     const role=document.getElementById('f-per-role');
     const stack=document.getElementById('f-per-stack');
     if(!role||!stack) return {error:`falta el campo ${!role?'Role':'Tech Stack'} en el form`};
-    const opcionesRole=[...role.options].map(o=>o.value).filter(Boolean);
+    const opcionesRole=[...role.options].map(o=>o.value).filter(v=>v&&v!=='__otro__');
     role.value='Backend Engineer'; role.dispatchEvent(new Event('change'));
     const chip=(cont,valor)=>[...cont.querySelectorAll('input[type=checkbox]')].find(c=>c.value===valor);
     chip(stack,'Cypress')?.click();
@@ -169,6 +172,48 @@ async function cargarIngreso(page){
     if(!posts.length) fallas.push('la edición de Tomás no guardó nada');
     else if('Role' in f) fallas.push(`editar sin tocar Role no debería pisar sus dos valores: mandó ${JSON.stringify(f.Role)}`);
     if(!/QA, MERN/.test(r.aviso)) fallas.push(`falta el aviso de valores viejos: "${r.aviso}"`);
+    if(errores.length) fallas.push('errores en la página: '+errores.join(' | '));
+    await browser.close();
+  }
+
+  // ── 7: "Otro" en Role, alguien con un rol fuera de la lista, y el buscador
+  //       de Tech Stack arriba de los chips ──
+  {
+    const {browser,page,posts,errores}=await abrirHub(false);
+    const r=await page.evaluate(async()=>{
+      const espera=ms=>new Promise(r=>setTimeout(r,ms));
+      const out={};
+      // a) Alta con un rol escrito a mano
+      _openFormModal(FORMS.ingresos); await espera(200);
+      document.getElementById('f-per-nombre').value='Rol Nuevo';
+      const sel=document.getElementById('f-per-role');
+      out.hayOtro=!!sel&&[...sel.options].some(o=>o.value==='__otro__');
+      if(!out.hayOtro) return out;
+      sel.value='__otro__'; sel.dispatchEvent(new Event('change'));
+      const otro=document.getElementById('f-per-role-otro');
+      out.inputVisible=!!otro&&otro.offsetParent!==null;
+      if(otro) otro.value='Scrum Master';
+      // c) buscador arriba de los chips
+      const buscador=document.getElementById('f-per-stack-nuevo').getBoundingClientRect();
+      const chips=document.querySelector('#f-per-stack .roltec-chips').getBoundingClientRect();
+      out.buscadorArriba=buscador.bottom<=chips.top;
+      await saveRecord(); await espera(300);
+      // b) Camila tiene "QA", que no está en la lista: se abre en Otro con el texto
+      abrirEdicionPersona('Camila Ríos'); await espera(200);
+      out.camilaSel=document.getElementById('f-per-role').value;
+      out.camilaTexto=document.getElementById('f-per-role-otro').value;
+      await saveRecord(); await espera(300);
+      return out;
+    });
+    console.log('Otro / fuera de la lista / buscador:',r,posts);
+    if(!r.hayOtro) fallas.push('el select de Role no tiene la opción "Otro"');
+    else{
+      if(!r.inputVisible) fallas.push('elegir "Otro" no muestra el campo para escribir el rol');
+      if(JSON.stringify(posts[0]?.Role)!=='["Scrum Master"]') fallas.push(`Role escrito a mano: mandó ${JSON.stringify(posts[0]?.Role)} (esperado ["Scrum Master"])`);
+      if(r.camilaSel!=='__otro__'||r.camilaTexto!=='QA') fallas.push(`un rol fuera de la lista debería abrirse en "Otro" con el texto: ${r.camilaSel} / "${r.camilaTexto}"`);
+      if(JSON.stringify(posts[1]?.Role)!=='["QA"]') fallas.push(`guardar a Camila sin tocar debería conservar "QA": mandó ${JSON.stringify(posts[1]?.Role)}`);
+      if(!r.buscadorArriba) fallas.push('el buscador de Tech Stack no está arriba de los chips');
+    }
     if(errores.length) fallas.push('errores en la página: '+errores.join(' | '));
     await browser.close();
   }

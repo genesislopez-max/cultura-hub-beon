@@ -137,3 +137,11 @@ test('El paso de Q&A del onboarding reconoce los tres roles de QA del catálogo,
   const qa=roles.filter(r=>ctx.esRolTecnicoQA(r));
   assert.equal(qa.join('|'),'QA Engineer|QA Automation|QA Manual');
 });
+
+test('Un rol escrito a mano que ya está en la lista se guarda con el nombre del catálogo', ()=>{
+  const ctx=app();
+  assert.equal(ctx.rolDelCatalogo('qa engineer'),'QA Engineer');
+  assert.equal(ctx.rolDelCatalogo('  Backend ENGINEER '),'Backend Engineer');
+  assert.equal(ctx.rolDelCatalogo('Scrum Master'),null);
+  assert.equal(ctx.rolDelCatalogo(''),null);
+});

@@ -144,11 +144,11 @@ function buildPersonaCompletaHTML(v={},mostrarEgreso=false,ocultarNivel=false){
 </div>
 <div class="field-group"><label class="field-label">Role</label>
   ${buildRolesTecnicosHTML(v)}
-  <div class="field-hint" style="font-size:11px;color:var(--text3);padding:4px 0 0">Qué hace la persona: uno solo, de la lista. Distinto del rol en empresa: lo llevan los Engineers y también quien en Core Team tenga un perfil técnico.</div>
+  <div class="field-hint" style="font-size:11px;color:var(--text3);padding:4px 0 0">Qué hace la persona: uno solo. Si no está en la lista, elegí «Otro» y escribilo. Distinto del rol en empresa: lo llevan los Engineers y también quien en Core Team tenga un perfil técnico.</div>
 </div>
 <div class="field-group"><label class="field-label">Tech Stack</label>
   ${buildTechStackHTML(v)}
-  <div class="field-hint" style="font-size:11px;color:var(--text3);padding:4px 0 0">Con qué trabaja. Se puede marcar más de uno. Escribí en el buscador para encontrarlo; si no está, Enter lo agrega.</div>
+  <div class="field-hint" style="font-size:11px;color:var(--text3);padding:4px 0 0">Con qué trabaja. Se puede marcar más de uno. Buscalo arriba; si no está, Enter lo agrega.</div>
 </div>
 ${ocultarNivel?'':`<div class="field-group"><label class="field-label">Nivel Loyalty</label>
   <select class="field-input" id="f-per-nivel">
@@ -911,32 +911,49 @@ function buildChipsPersonaHTML(id,actuales,cargados){
   // (por ejemplo si se los cargaron a mano en Airtable con otro nombre).
   const opciones=[...new Set([...actuales,...cargados])];
   const chip=t=>`<label class="roltec-chip"><input type="checkbox" value="${escaparHtml(t)}"${actuales.includes(t)?' checked':''}>${escaparHtml(t)}</label>`;
+  // El buscador va ARRIBA: con más de cien opciones, abajo quedaba fuera de
+  // la vista y había que scrollear la lista entera para encontrarlo.
   return`<div id="${id}" data-roltec="1">
-    <div class="roltec-chips">${opciones.map(chip).join('')}<button type="button" class="roltec-otro" onclick="enfocarChipNuevo('${id}')" title="Cargar uno que todavía no está en la lista">+ Otro</button></div>
-    <input class="field-input" id="${id}-nuevo" placeholder="${cfg.placeholder}" style="margin-top:8px" oninput="filtrarChipsPersona('${id}')" onkeydown="if(event.key==='Enter'){event.preventDefault();agregarChipPersona('${id}');}">
+    <input class="field-input" id="${id}-nuevo" placeholder="${cfg.placeholder}" oninput="filtrarChipsPersona('${id}')" onkeydown="if(event.key==='Enter'){event.preventDefault();agregarChipPersona('${id}');}">
     <div id="${id}-aviso" style="display:none;font-size:11px;color:var(--text3);padding:4px 0 0"></div>
+    <div class="roltec-chips" style="margin-top:8px">${opciones.map(chip).join('')}<button type="button" class="roltec-otro" onclick="enfocarChipNuevo('${id}')" title="Cargar uno que todavía no está en la lista">+ Otro</button></div>
   </div>`;
 }
-// Role: lista cerrada (ROLES_CATALOGO), uno solo → un select.
-// Lo que la persona ya tenga y no esté en el catálogo (de la época de "Rol
-// técnico", o cargado a mano en Airtable) se muestra igual, marcado, para no
-// perderlo al guardar sin querer.
+// Role: uno solo, de la lista de People (ROLES_CATALOGO) → un select. Para un
+// rol que todavía no está en la lista, "Otro (escribir a mano)" abre un input,
+// igual que en Área. Lo que la persona ya tenga fuera del catálogo (de la
+// época de "Rol técnico", o cargado a mano) se abre en "Otro" con el texto
+// puesto, así no se pierde al guardar sin querer.
 function buildRolesTecnicosHTML(v){
   const actuales=rolesTecnicos({fields:v||{}});
-  const enCatalogo=x=>ROLES_CATALOGO.some(r=>r.toLowerCase()===String(x).toLowerCase());
-  const canonico=x=>ROLES_CATALOGO.find(r=>r.toLowerCase()===String(x).toLowerCase())||x;
-  const principal=canonico(actuales.find(enCatalogo)||actuales[0]||'');
-  const fuera=principal&&!enCatalogo(principal);
-  const opt=(val,txt)=>`<option value="${escaparHtml(val)}"${val===principal?' selected':''}>${escaparHtml(txt)}</option>`;
-  const avisos=[];
-  if(actuales.length>1) avisos.push(`Tenía ${actuales.join(', ')} de cuando era "Rol técnico". Elegí su rol y pasá lo demás a Tech Stack; si no tocás este campo, queda como está.`);
-  if(fuera) avisos.push(`"${principal}" no está en el catálogo: elegí el que corresponda.`);
-  return`<select class="field-input" id="f-per-role" data-inicial="${escaparHtml(principal)}" data-cantidad="${actuales.length}" onchange="document.getElementById('f-per-role-aviso').style.display='none'">
+  const principal=rolDelCatalogo(actuales.find(x=>rolDelCatalogo(x)!==null)||actuales[0]||'')??(actuales[0]||'');
+  const esOtro=!!principal&&rolDelCatalogo(principal)===null;
+  const opt=r=>`<option value="${escaparHtml(r)}"${r===principal?' selected':''}>${escaparHtml(r)}</option>`;
+  const aviso=actuales.length>1
+    ?`Tenía ${actuales.join(', ')} de cuando era "Rol técnico". Elegí su rol y pasá lo demás a Tech Stack; si no tocás este campo, queda como está.`:'';
+  return`<select class="field-input" id="f-per-role" data-inicial="${escaparHtml(principal)}" data-cantidad="${actuales.length}" onchange="cambioRolePersona()">
     <option value="">Sin cargar</option>
-    ${fuera?opt(principal,`${principal} (fuera del catálogo)`):''}
-    ${ROLES_CATALOGO.map(r=>opt(r,r)).join('')}
+    ${ROLES_CATALOGO.map(opt).join('')}
+    <option value="__otro__"${esOtro?' selected':''}>Otro (escribir a mano)</option>
   </select>
-  <div id="f-per-role-aviso" style="${avisos.length?'':'display:none;'}font-size:11px;color:var(--amber);padding:4px 0 0">${escaparHtml(avisos.join(' '))}</div>`;
+  <input class="field-input" id="f-per-role-otro" placeholder="Escribí el rol (ej: Scrum Master)" value="${esOtro?escaparHtml(principal):''}" style="margin-top:8px;display:${esOtro?'block':'none'}" oninput="document.getElementById('f-per-role-aviso').style.display='none'">
+  <div id="f-per-role-aviso" style="${aviso?'':'display:none;'}font-size:11px;color:var(--amber);padding:4px 0 0">${escaparHtml(aviso)}</div>`;
+}
+// El nombre tal como está en el catálogo (sin importar mayúsculas), o null si
+// no está. Así "qa engineer" escrito en "Otro" se guarda como "QA Engineer".
+function rolDelCatalogo(x){
+  const t=String(x||'').trim().toLowerCase();
+  return t?(ROLES_CATALOGO.find(r=>r.toLowerCase()===t)??null):null;
+}
+function cambioRolePersona(){
+  const sel=document.getElementById('f-per-role');
+  const otro=document.getElementById('f-per-role-otro');
+  const aviso=document.getElementById('f-per-role-aviso');
+  if(otro){
+    otro.style.display=sel?.value==='__otro__'?'block':'none';
+    if(sel?.value==='__otro__') otro.focus();
+  }
+  if(aviso) aviso.style.display='none';
 }
 // Tech Stack: primero el catálogo (en el orden de People), después lo que
 // haya cargado fuera de él. Lo que ya tiene la persona va adelante de todo.
@@ -1028,7 +1045,8 @@ function leerChipsPersona(id){
 function leerRolesTecnicosForm(){
   const sel=document.getElementById('f-per-role');
   if(!sel) return undefined;
-  const valor=sel.value||'';
+  const escrito=(document.getElementById('f-per-role-otro')?.value||'').trim();
+  const valor=sel.value==='__otro__'?(rolDelCatalogo(escrito)??escrito):(sel.value||'');
   if(Number(sel.dataset.cantidad||0)>1&&valor===(sel.dataset.inicial||'')) return undefined;
   return valor?[valor]:[];
 }

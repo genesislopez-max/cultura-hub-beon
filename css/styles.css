@@ -1466,3 +1466,8 @@ textarea.field-input{resize:vertical;min-height:80px;}
 .roltec-chip:has(input:checked){background:var(--tinte-eng);border-color:var(--blue);color:var(--text-eng-accent);}
 .roltec-otro{padding:5px 10px;border:1px dashed var(--border);border-radius:999px;background:none;font-family:'Plus Jakarta Sans',sans-serif;font-size:12px;font-weight:600;color:var(--text3);cursor:pointer;}
 .roltec-otro:hover{border-color:var(--blue);color:var(--blue);}
+/* Tech Stack en las tablas de personas: debajo del Role, más livianas que un
+   badge para que se lea primero qué hace la persona y después con qué. */
+.stack-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;}
+.et-rol-cell .stack-tags{flex-basis:100%;margin-top:0;}
+.stack-tag{display:inline-block;padding:1px 7px;border:1px solid var(--border);border-radius:6px;font-size:11px;font-weight:600;color:var(--text2);white-space:nowrap;}

@@ -1,0 +1,153 @@
+// "Rol técnico" se dividió en Role (uno por persona) y Tech Stack (varios).
+//
+// Se prueba en el Hub de verdad, con Airtable simulado y la columna ya
+// renombrada a "Role" (todavía selección múltiple, como quedó tras renombrar):
+//  1. La tabla de Engineers muestra el Role y, debajo, el Tech Stack.
+//  2. El filtro de Tech Stack filtra.
+//  3. En "Nuevo ingreso", tildar un segundo Role destilda el primero.
+//  4. Lo que se manda a Airtable: Role como lista (la columna es múltiple) y
+//     Tech Stack como lista, con esos nombres de columna exactos.
+//  5. Si Airtable rechaza "Tech Stack", la persona se guarda igual sin ese
+//     campo y el aviso lo dice: un alta no se puede trabar por esa columna.
+'use strict';
+const {lanzar,urlDelHub}=require('./_comun');
+
+const persona=(id,nombre,role,stack)=>({id,fields:{Nombre:nombre,'Rol en empresa':'Engineer',
+  ...(role?{Role:role}:{}),...(stack?{'Tech Stack':stack}:{}),'Fecha de ingreso':'2022-01-01',
+  'Nivel Loyalty':'Ray',Mail:`${id}@beon.tech`}});
+
+const T={
+  Personas:[
+    persona('p1','Camila Ríos',['QA'],['Cypress','Playwright']),
+    persona('p2','Lucía Fernández',['Backend'],['Node','AWS']),
+    persona('p3','Martina Paz',null,['React']),
+  ],
+  Beneficios:[],'Beneficios Asignados':[],'Presupuesto Loyalty':[],Proyectos:[],Checklist:[],
+  Capacitaciones:[],'Ambassador Week':[],'Off Sites':[],'Get Together':[],
+  'Asistencia a Actividades':[],'Meet our Teams':[],Tareas:[],Eventos:[],
+  'Eventos Feedback':[],'Historial Loyalty':[],
+};
+
+async function abrirHub(rechazarStack){
+  const browser=await lanzar();
+  const page=await browser.newPage({viewport:{width:1400,height:900}});
+  const posts=[];
+  await page.route('**/api/**',route=>{
+    const q=route.request(),u=decodeURIComponent(q.url());
+    if(u.includes('/api/slack')) return route.fulfill({status:200,contentType:'application/json',body:'{}'});
+    if(q.method()!=='GET'){
+      const body=JSON.parse(q.postData()||'{}');
+      const tabla=((u.match(/path=([^&]+)/)||[])[1]||'').split('/')[0];
+      const campos=body.fields||body.records?.[0]?.fields||{};
+      if(tabla==='Personas') posts.push(campos);
+      if(tabla==='Personas'&&rechazarStack&&'Tech Stack' in campos)
+        return route.fulfill({status:422,contentType:'application/json',
+          body:JSON.stringify({error:{type:'UNKNOWN_FIELD_NAME',message:'Unknown field name: "Tech Stack"'}})});
+      return route.fulfill({status:200,contentType:'application/json',body:'{"id":"nuevo","fields":{}}'});
+    }
+    const t=((u.match(/path=([^&]+)/)||[])[1]||'').split('/')[0];
+    route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({records:T[t]||[]})});
+  });
+  const errores=[];
+  // El login de Google no carga en este entorno (red bloqueada): ese error es
+  // ajeno a lo que se prueba.
+  page.on('pageerror',e=>{ if(!/\bgis\b|google/i.test(e.message)) errores.push(e.message); });
+  await page.goto(urlDelHub());
+  await page.evaluate(async()=>{
+    window.getIdToken=()=>'x';window.puedeEscribir=()=>true;window.rolUsuarioActual=()=>'full';
+    document.getElementById('login-screen').style.display='none';
+    await cargarSeccionesIniciales();
+    await new Promise(r=>setTimeout(r,300));
+  });
+  return {browser,page,posts,errores};
+}
+
+// Llena el form de ingreso: dos clicks en Role (el segundo tiene que ganar) y
+// un stack nuevo escrito a mano.
+async function cargarIngreso(page){
+  return page.evaluate(async()=>{
+    if(typeof FORMS==='undefined'||!FORMS.ingresos) return {error:'no existe el form de ingresos'};
+    _openFormModal(FORMS.ingresos);
+    await new Promise(r=>setTimeout(r,200));
+    document.getElementById('f-per-nombre').value='Ana Nueva';
+    const role=document.getElementById('f-per-roltec');
+    const stack=document.getElementById('f-per-stack');
+    if(!role||!stack) return {error:`falta el campo ${!role?'Role':'Tech Stack'} en el form`};
+    const chip=(cont,valor)=>[...cont.querySelectorAll('input[type=checkbox]')].find(c=>c.value===valor);
+    chip(role,'QA')?.click();
+    chip(role,'Backend')?.click();
+    chip(stack,'Cypress')?.click();
+    document.getElementById('f-per-stack-nuevo').value='Kafka';
+    const marcadosRole=[...role.querySelectorAll('input:checked')].map(c=>c.value);
+    await saveRecord();
+    await new Promise(r=>setTimeout(r,300));
+    return {marcadosRole,toast:document.getElementById('toast').textContent};
+  });
+}
+
+(async()=>{
+  const fallas=[];
+
+  // ── 1 y 2: tabla y filtro ──
+  {
+    const {browser,page,errores}=await abrirHub(false);
+    const tabla=await page.evaluate(async()=>{
+      showSection('engineers',null);
+      await new Promise(r=>setTimeout(r,400));
+      const filas=()=>[...document.querySelectorAll('#tbody-personas-eng .et-row')].map(f=>f.innerText.replace(/\s+/g,' ').trim());
+      const antes=filas();
+      const sel=document.getElementById('personas-stack-eng');
+      const opciones=sel?[...sel.options].map(o=>o.value):null;
+      if(sel){ sel.value='AWS'; sel.dispatchEvent(new Event('change')); }
+      await new Promise(r=>setTimeout(r,200));
+      return {antes,opciones,despues:filas()};
+    });
+    console.log('Filas:',tabla.antes);
+    const camila=tabla.antes.find(f=>f.includes('Camila'))||'';
+    if(!/QA/.test(camila)||!/Cypress/.test(camila)) fallas.push(`la fila de Camila no muestra Role y Tech Stack: "${camila}"`);
+    const martina=tabla.antes.find(f=>f.includes('Martina'))||'';
+    if(!/Sin role/.test(martina)) fallas.push(`sin Role cargado debería decir "Sin role": "${martina}"`);
+    if(!tabla.opciones) fallas.push('no existe el filtro de Tech Stack');
+    else if(!tabla.opciones.includes('AWS')) fallas.push(`el filtro de Tech Stack no ofrece AWS: ${tabla.opciones}`);
+    if(tabla.opciones&&(tabla.despues.length!==1||!tabla.despues[0].includes('Lucía')))
+      fallas.push(`filtrar por AWS debería dejar solo a Lucía: ${JSON.stringify(tabla.despues)}`);
+    if(errores.length) fallas.push('errores en la página: '+errores.join(' | '));
+    await browser.close();
+  }
+
+  // ── 3 y 4: alta normal ──
+  {
+    const {browser,page,posts,errores}=await abrirHub(false);
+    const r=await cargarIngreso(page);
+    console.log('Alta normal:',r,posts);
+    if(r.error) fallas.push(r.error);
+    else{
+      if(r.marcadosRole.join(',')!=='Backend') fallas.push(`Role debería quedar solo en Backend, quedó: ${r.marcadosRole}`);
+      const f=posts[0]||{};
+      if(JSON.stringify(f.Role)!=='["Backend"]') fallas.push(`Role mandado: ${JSON.stringify(f.Role)} (esperado ["Backend"])`);
+      if(JSON.stringify(f['Tech Stack'])!=='["Cypress","Kafka"]') fallas.push(`Tech Stack mandado: ${JSON.stringify(f['Tech Stack'])}`);
+      if('Rol técnico' in f) fallas.push('todavía escribe en "Rol técnico"');
+    }
+    if(errores.length) fallas.push('errores en la página: '+errores.join(' | '));
+    await browser.close();
+  }
+
+  // ── 5: Airtable rechaza Tech Stack ──
+  {
+    const {browser,page,posts,errores}=await abrirHub(true);
+    const r=await cargarIngreso(page);
+    console.log('Con Tech Stack rechazado:',r,posts);
+    if(!r.error){
+      const ultimo=posts[posts.length-1]||{};
+      if(posts.length!==2||ultimo.Nombre!=='Ana Nueva'||'Tech Stack' in ultimo)
+        fallas.push(`debería reintentar una vez sin Tech Stack: ${JSON.stringify(posts)}`);
+      if(!/sin Tech Stack/.test(r.toast)) fallas.push(`el aviso no dice qué quedó sin guardar: "${r.toast}"`);
+    }
+    if(errores.length) fallas.push('errores en la página: '+errores.join(' | '));
+    await browser.close();
+  }
+
+  console.log(fallas.length?'\n❌ '+fallas.join('\n❌ ')
+    :'\n✅ Role y Tech Stack se muestran, se filtran y se guardan; una columna rechazada no traba el alta');
+  process.exit(fallas.length?1:0);
+})();

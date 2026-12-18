@@ -105,14 +105,58 @@ function areasCargadas(){
   return [...new Set((cachePersonasRaw||[]).map(areaDe).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
 }
 
-function rolesTecnicos(r){
-  const valor=r?.fields?.['Rol técnico']??r?.fields?.['Rol tecnico'];
+// ─── ROLE Y TECH STACK ────────────────────────────────────────────────────────
+// Antes había un solo campo, "Rol técnico", donde convivían roles (QA, Backend)
+// y stacks (MERN, iOS). Ahora son dos columnas en Airtable: "Role" (qué hace la
+// persona, uno solo) y "Tech Stack" (con qué lo hace, varios).
+//
+// Durante la transición el Hub acepta los nombres viejos: lee el primero que
+// encuentre. Así nada depende de que el renombre en Airtable y el deploy pasen
+// exactamente al mismo tiempo.
+const CAMPOS_ROLE=['Role','Rol técnico','Rol tecnico'];
+const CAMPOS_TECH_STACK=['Tech Stack','Tech stack','TechStack'];
+function valorDeCampos(fields,nombres){
+  for(const n of nombres){ if(fields&&fields[n]!=null&&fields[n]!=='') return fields[n]; }
+  return undefined;
+}
+function comoLista(valor){
   const lista=Array.isArray(valor)?valor:String(valor||'').split(',');
   return lista.map(x=>String(x||'').trim()).filter(Boolean);
 }
+// Se llama "rolesTecnicos" por historia (lo usan el onboarding de Q&A y los
+// filtros); hoy devuelve lo que hay en Role.
+function rolesTecnicos(r){ return comoLista(valorDeCampos(r?.fields,CAMPOS_ROLE)); }
+function techStack(r){ return comoLista(valorDeCampos(r?.fields,CAMPOS_TECH_STACK)); }
 function rolTecnicoTexto(r){ return rolesTecnicos(r).join(' · '); }
+function techStackTexto(r){ return techStack(r).join(' · '); }
 function rolesTecnicosCargados(){
   return [...new Set((cachePersonasRaw||[]).flatMap(rolesTecnicos))].sort((a,b)=>a.localeCompare(b,'es'));
+}
+function techStacksCargados(){
+  return [...new Set((cachePersonasRaw||[]).flatMap(techStack))].sort((a,b)=>a.localeCompare(b,'es'));
+}
+// Para ESCRIBIR hace falta el nombre exacto de la columna: Airtable rechaza un
+// campo que no existe. Se usa el que aparezca en los datos; si nadie tiene el
+// campo cargado (Airtable no devuelve los vacíos), el nombre nuevo.
+function nombreCampoEnDatos(nombres,porDefecto){
+  for(const n of nombres){ if((cachePersonasRaw||[]).some(p=>p?.fields&&n in p.fields)) return n; }
+  return porDefecto;
+}
+function nombreCampoRole(){ return nombreCampoEnDatos(CAMPOS_ROLE,'Role'); }
+function nombreCampoTechStack(){ return nombreCampoEnDatos(CAMPOS_TECH_STACK,'Tech Stack'); }
+// Role puede ser todavía selección múltiple (como era Rol técnico) o ya
+// selección única. Airtable devuelve la múltiple como array: si hay alguno, se
+// escribe como array; si no, como texto.
+function roleEsSeleccionMultiple(){
+  const campo=nombreCampoRole();
+  return (cachePersonasRaw||[]).some(p=>Array.isArray(p?.fields?.[campo]));
+}
+function badgesRoleHtml(r){
+  return rolesTecnicos(r).map(t=>`<span class="badge badge-blue" title="Role"><i class="ti ti-code"></i>${escaparHtml(t)}</span>`).join('');
+}
+function tagsTechStackHtml(r){
+  const st=techStack(r);
+  return st.length?`<div class="stack-tags" title="Tech Stack">${st.map(t=>`<span class="stack-tag">${escaparHtml(t)}</span>`).join('')}</div>`:'';
 }
 
 // Fila en grid compartida por Engineers & Tech y Core Team — solo cambia
@@ -149,29 +193,24 @@ function personaRowHtml(r, rolBadgeHtml, celdaExtra){
   </div>`;
 }
 // En Engineers & Tech esa columna decía "Engineer" en todas las filas: no
-// distinguía a nadie. Ahí va el rol técnico, y si todavía no está cargado se
-// cae al rol en empresa para no dejar la celda vacía.
+// distinguía a nadie. Ahí va el Role, con el Tech Stack debajo en etiquetas más
+// livianas. Si no hay Role cargado, se dice en vez de mostrar el rol en empresa.
 function rowHtmlEng(r){
-  const tec=rolesTecnicos(r);
-  if(!tec.length){
-    const rol=r.fields['Rol en empresa']||'Engineer';
-    return personaRowHtml(r, `<span class="badge badge-gray" title="Sin rol técnico cargado"><i class="ti ti-code"></i>${rol}</span>`);
-  }
-  // Uno por badge: con dos o tres roles, un solo chip con todo adentro se
-  // vuelve ilegible y además no se distingue de un rol que se llame así.
-  return personaRowHtml(r, tec.map(t=>`<span class="badge badge-blue" title="Rol técnico"><i class="ti ti-code"></i>${t}</span>`).join(''));
+  const role=rolesTecnicos(r).length
+    ?badgesRoleHtml(r)
+    :`<span class="badge badge-gray" title="Sin Role cargado"><i class="ti ti-code"></i>Sin role</span>`;
+  return personaRowHtml(r, role+tagsTechStackHtml(r));
 }
 // En Core Team el rol en empresa sí distingue (Manager, Lead, TEM…), así que
-// se queda, y el rol técnico se suma al lado cuando la persona tiene uno.
+// se queda, y el Role y el Tech Stack se suman cuando la persona los tiene.
 function rowHtmlCore(r){
   const rol=r.fields['Rol en empresa']||'';
-  const tec=rolesTecnicos(r);
   const badgeRol=rol?`<span class="badge ${rolColor[rol]||'badge-gray'}"><i class="ti ti-briefcase"></i>${rol}</span>`:'—';
   const area=areaDe(r);
   const celdaArea=`<div class="et-area-cell">${area
     ?`<span class="badge badge-gray"><i class="ti ti-users-group"></i>${area}</span>`
     :'<span style="color:var(--text3);font-size:12px">—</span>'}</div>`;
-  return personaRowHtml(r, badgeRol+tec.map(t=>`<span class="badge badge-blue" title="Rol técnico"><i class="ti ti-code"></i>${t}</span>`).join(''), celdaArea);
+  return personaRowHtml(r, badgeRol+badgesRoleHtml(r)+tagsTechStackHtml(r), celdaArea);
 }
 
 // Ficha completa de la persona — se abre al clickear el nombre en la tabla,
@@ -197,7 +236,8 @@ function verFichaPersona(id){
   document.getElementById('pf-body').innerHTML=
     row('Correo',f.Mail)+
     (area?row('Área',area):'')+
-    (rolTecnicoTexto({fields:f})?row('Rol técnico',rolTecnicoTexto({fields:f})):'')+
+    (rolTecnicoTexto({fields:f})?row('Role',escaparHtml(rolTecnicoTexto({fields:f}))):'')+
+    (techStackTexto({fields:f})?row('Tech Stack',escaparHtml(techStackTexto({fields:f}))):'')+
     row('Proyecto',f.Proyecto)+
     row('Manager',f.Manager)+
     row('País',f['País'])+
@@ -802,6 +842,7 @@ function filtrarPersonas(grupo){
   const proyecto=document.getElementById(`personas-proyecto-${grupo}`)?.value||'';
   const manager=document.getElementById(`personas-manager-${grupo}`)?.value||'';
   const rolTec=document.getElementById(`personas-roltec-${grupo}`)?.value||'';
+  const stackFil=document.getElementById(`personas-stack-${grupo}`)?.value||'';
   // El de área existe solo en Core Team: en Engineers el select no está y el
   // filtro queda en vacío, sin afectar nada.
   const areaFil=document.getElementById(`personas-area-${grupo}`)?.value||'';
@@ -820,10 +861,11 @@ function filtrarPersonas(grupo){
     // "(sin cargar)" es un valor propio del filtro, para encontrar a quién le
     // falta el dato — que al principio van a ser casi todos.
     const matchRolTec=!rolTec||(rolTec==='(sin cargar)'?!rolesTecnicos(r).length:rolesTecnicos(r).includes(rolTec));
+    const matchStack=!stackFil||(stackFil==='(sin cargar)'?!techStack(r).length:techStack(r).includes(stackFil));
     const matchArea=!areaFil||(areaFil==='(sin cargar)'?!areaDe(r):areaDe(r)===areaFil);
     const matchPais=!pais||valorUbicacion(f['País']).toLowerCase()===pais;
     const matchCiudad=!ciudadFil||ciudad===ciudadFil;
-    return matchQ&&matchRol&&matchLoyalty&&matchProyecto&&matchManager&&matchPais&&matchCiudad&&matchRolTec&&matchArea;
+    return matchQ&&matchRol&&matchLoyalty&&matchProyecto&&matchManager&&matchPais&&matchCiudad&&matchRolTec&&matchStack&&matchArea;
   };
 
   const all=pagState[grupo].all||pagState[grupo].data;
@@ -879,6 +921,7 @@ function poblarFiltrosPersonas(){
       if(managers.includes(previo)) selMgr.value=previo;
     }
     poblarFiltroRolTecnico(grupo);
+    poblarFiltroTechStack(grupo);
     poblarFiltroArea(grupo);
     poblarFiltroPais(grupo);
     poblarFiltroCiudad(grupo);
@@ -902,15 +945,21 @@ function opcionesUnicas(valores){
 // "(sin cargar)" va al final y sirve para la etapa de carga: encontrar a quién
 // le falta el dato.
 function poblarFiltroRolTecnico(grupo){
-  const sel=document.getElementById(`personas-roltec-${grupo}`);
+  poblarFiltroLista(`personas-roltec-${grupo}`,pagState[grupo].all||[],rolesTecnicos,'Todos los roles','Sin role cargado');
+}
+function poblarFiltroTechStack(grupo){
+  poblarFiltroLista(`personas-stack-${grupo}`,pagState[grupo].all||[],techStack,'Todos los stacks','Sin tech stack cargado');
+}
+function poblarFiltroLista(idSel,datos,leer,textoTodos,textoSinCargar){
+  const sel=document.getElementById(idSel);
   if(!sel) return;
   const actual=sel.value;
-  const datos=pagState[grupo].all||[];
-  const roles=opcionesUnicas(datos.flatMap(rolesTecnicos));
-  const faltan=datos.some(p=>!rolesTecnicos(p).length);
-  sel.innerHTML='<option value="">Todos los roles técnicos</option>'
-    +roles.map(r=>`<option value="${r}"${r===actual?' selected':''}>${r}</option>`).join('')
-    +(faltan?`<option value="(sin cargar)"${actual==='(sin cargar)'?' selected':''}>Sin rol técnico cargado</option>`:'');
+  const valores=opcionesUnicas(datos.flatMap(leer));
+  const faltan=datos.some(p=>!leer(p).length);
+  const opt=(v,t)=>`<option value="${escaparHtml(v)}"${v===actual?' selected':''}>${escaparHtml(t)}</option>`;
+  sel.innerHTML=`<option value="">${textoTodos}</option>`
+    +valores.map(v=>opt(v,v)).join('')
+    +(faltan?opt('(sin cargar)',textoSinCargar):'');
 }
 
 // Mismo criterio que el de rol técnico: las opciones salen de lo que hay

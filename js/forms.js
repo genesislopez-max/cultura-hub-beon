@@ -142,9 +142,13 @@ function buildPersonaCompletaHTML(v={},mostrarEgreso=false,ocultarNivel=false){
   ${buildSelectConOtro('f-per-area',areasCargadas(),areaDe({fields:v}),'Ej: People, Finance')}
   <div class="field-hint" style="font-size:11px;color:var(--text3);padding:4px 0 0">En qué equipo está. Es sobre todo de Core Team; Tareas usa "People" para saber a quién se le puede asignar una.</div>
 </div>
-<div class="field-group"><label class="field-label">Rol técnico</label>
+<div class="field-group"><label class="field-label">Role</label>
   ${buildRolesTecnicosHTML(v)}
-  <div class="field-hint" style="font-size:11px;color:var(--text3);padding:4px 0 0">Qué hace técnicamente. Se puede marcar más de uno. Distinto del rol en empresa: lo llevan los Engineers y también quien en Core Team tenga un perfil técnico.</div>
+  <div class="field-hint" style="font-size:11px;color:var(--text3);padding:4px 0 0">Qué hace la persona: uno solo, de la lista. Distinto del rol en empresa: lo llevan los Engineers y también quien en Core Team tenga un perfil técnico.</div>
+</div>
+<div class="field-group"><label class="field-label">Tech Stack</label>
+  ${buildTechStackHTML(v)}
+  <div class="field-hint" style="font-size:11px;color:var(--text3);padding:4px 0 0">Con qué trabaja. Se puede marcar más de uno. Escribí en el buscador para encontrarlo; si no está, Enter lo agrega.</div>
 </div>
 ${ocultarNivel?'':`<div class="field-group"><label class="field-label">Nivel Loyalty</label>
   <select class="field-input" id="f-per-nivel">
@@ -306,9 +310,7 @@ function leerPersonaCompletaForm(esEdicion){
   setTexto('Mail','f-per-mail');
   setTextoSelectOtro('Proyecto','f-per-proyecto');
   setTextoSelectOtro('Área','f-per-area');
-  // Multiple Select en Airtable: va como array. Vacío ([]) borra lo que
-  // hubiera, que es lo que corresponde si se destildó todo al editar.
-  fields['Rol técnico']=leerRolesTecnicosForm();
+  Object.assign(fields,camposRoleYStack(esEdicion));
   setTexto('País','f-per-pais');
   setTexto('Ciudad','f-per-ciudad');
   setTextoSelectOtro('Manager','f-per-manager');
@@ -340,16 +342,16 @@ function abrirEdicionPersona(nombre){
       // por qué volver a tocar los beneficios.
       const egresoAntes=persona.fields['Fecha de egreso']||'';
       const egresoAhora=fields['Fecha de egreso']||'';
-      await atPatch(`Personas/${persona.id}`,fields);
+      const avisoCampos=await guardarPersonaAirtable('PATCH',`Personas/${persona.id}`,fields);
       if(egresoAhora&&egresoAhora!==egresoAntes){
-        return `Guardado ✓${textoBeneficiosCerrados(await cerrarBeneficiosPorEgreso(nombre,egresoAhora))}`;
+        return `${avisoCampos||'Guardado ✓'}${textoBeneficiosCerrados(await cerrarBeneficiosPorEgreso(nombre,egresoAhora))}`;
       }
       if(!egresoAhora&&egresoAntes){
         // Se le quitó la fecha: vuelve a figurar activa, y lo que cerró el Hub
         // con esa fecha se reabre.
-        return `Guardado ✓${textoBeneficiosReabiertos(await reabrirBeneficiosPorEgreso(nombre,egresoAntes))}`;
+        return `${avisoCampos||'Guardado ✓'}${textoBeneficiosReabiertos(await reabrirBeneficiosPorEgreso(nombre,egresoAntes))}`;
       }
-      return true;
+      return avisoCampos||true;
     },
   });
 }
@@ -585,7 +587,7 @@ const FORMS={
     save:async()=>{
       const fields=leerPersonaCompletaForm(false);
       if(!fields) return false;
-      await atPost('Personas',fields);return true;
+      return (await guardarPersonaAirtable('POST','Personas',fields))||true;
     }},
 
   proyectos:{title:'Nuevo proyecto',html:()=>`
@@ -615,7 +617,7 @@ ${campoFechaFinProyecto('f-proy','Activo','')}`,
     save:async()=>{
       const fields=leerPersonaCompletaForm(false);
       if(!fields) return false;
-      await atPost('Personas',fields);return true;
+      return (await guardarPersonaAirtable('POST','Personas',fields))||true;
     }},
 
   // Carga silenciosa para gente que ya no está en BEON — mismo form que
@@ -631,7 +633,7 @@ ${campoFechaFinProyecto('f-proy','Activo','')}`,
       if(!fields) return false;
       delete fields['Nivel Loyalty']; // no aplica a alguien que ya no está — no se pide en este form
       if(!fields['Fecha de egreso']){toast('La fecha de egreso es obligatoria en una carga histórica',true);return false;}
-      await atPost('Personas',fields);return true;
+      return (await guardarPersonaAirtable('POST','Personas',fields))||true;
     }},
 
   egresos:{title:'Nuevo offboarding',
@@ -897,53 +899,77 @@ function textoFeedbackSlack(categoria,usuario,mensaje){
   return `${FEEDBACK_EMOJI[cat]||'💬'} *Nuevo feedback en el Hub — ${cat}*\n${quien}\n${cita}`;
 }
 
-// ─── ROL TÉCNICO (varios por persona) ─────────────────────────────────────────
-// Hay gente con más de un rol técnico, así que no alcanza un select: se marcan
-// los que correspondan. Las opciones salen de lo ya cargado —el catálogo lo
-// arma el equipo completando el campo, no una lista fija en el código— más un
-// input para sumar uno nuevo sin salir del formulario.
-function buildRolesTecnicosHTML(v){
-  const actuales=rolesTecnicos({fields:v||{}});
+// ─── ROLE Y TECH STACK ───────────────────────────────────────────────────────
+// Tech Stack usa chips: varias opciones, un input que busca y, si no hay
+// coincidencia, agrega una nueva con Enter. Role es un select (ver abajo).
+const CHIPS_PERSONA={
+  'f-per-stack':{placeholder:'Buscar o agregar (ej: React, AWS, Cypress)'},
+};
+function buildChipsPersonaHTML(id,actuales,cargados){
+  const cfg=CHIPS_PERSONA[id];
   // Los que ya tiene esta persona van primero aunque no estén en el catálogo
   // (por ejemplo si se los cargaron a mano en Airtable con otro nombre).
-  const opciones=[...new Set([...actuales,...rolesTecnicosCargados()])];
-  const chip=t=>`<label class="roltec-chip"><input type="checkbox" value="${t.replace(/"/g,'&quot;')}"${actuales.includes(t)?' checked':''}>${t}</label>`;
-  return`<div id="f-per-roltec" data-roltec="1">
-    <div class="roltec-chips">${opciones.map(chip).join('')}<button type="button" class="roltec-otro" onclick="enfocarRolTecnicoNuevo()" title="Cargar un rol que todavía no está en la lista">+ Otro</button></div>
-    <input class="field-input" id="f-per-roltec-nuevo" placeholder="Buscar o agregar (ej: MERN, iOS, QA)" style="margin-top:8px" oninput="filtrarRolesTecnicos()" onkeydown="if(event.key==='Enter'){event.preventDefault();agregarRolTecnico();}">
-    <div id="f-per-roltec-aviso" style="display:none;font-size:11px;color:var(--text3);padding:4px 0 0"></div>
+  const opciones=[...new Set([...actuales,...cargados])];
+  const chip=t=>`<label class="roltec-chip"><input type="checkbox" value="${escaparHtml(t)}"${actuales.includes(t)?' checked':''}>${escaparHtml(t)}</label>`;
+  return`<div id="${id}" data-roltec="1">
+    <div class="roltec-chips">${opciones.map(chip).join('')}<button type="button" class="roltec-otro" onclick="enfocarChipNuevo('${id}')" title="Cargar uno que todavía no está en la lista">+ Otro</button></div>
+    <input class="field-input" id="${id}-nuevo" placeholder="${cfg.placeholder}" style="margin-top:8px" oninput="filtrarChipsPersona('${id}')" onkeydown="if(event.key==='Enter'){event.preventDefault();agregarChipPersona('${id}');}">
+    <div id="${id}-aviso" style="display:none;font-size:11px;color:var(--text3);padding:4px 0 0"></div>
   </div>`;
+}
+// Role: lista cerrada (ROLES_CATALOGO), uno solo → un select.
+// Lo que la persona ya tenga y no esté en el catálogo (de la época de "Rol
+// técnico", o cargado a mano en Airtable) se muestra igual, marcado, para no
+// perderlo al guardar sin querer.
+function buildRolesTecnicosHTML(v){
+  const actuales=rolesTecnicos({fields:v||{}});
+  const enCatalogo=x=>ROLES_CATALOGO.some(r=>r.toLowerCase()===String(x).toLowerCase());
+  const canonico=x=>ROLES_CATALOGO.find(r=>r.toLowerCase()===String(x).toLowerCase())||x;
+  const principal=canonico(actuales.find(enCatalogo)||actuales[0]||'');
+  const fuera=principal&&!enCatalogo(principal);
+  const opt=(val,txt)=>`<option value="${escaparHtml(val)}"${val===principal?' selected':''}>${escaparHtml(txt)}</option>`;
+  const avisos=[];
+  if(actuales.length>1) avisos.push(`Tenía ${actuales.join(', ')} de cuando era "Rol técnico". Elegí su rol y pasá lo demás a Tech Stack; si no tocás este campo, queda como está.`);
+  if(fuera) avisos.push(`"${principal}" no está en el catálogo: elegí el que corresponda.`);
+  return`<select class="field-input" id="f-per-role" data-inicial="${escaparHtml(principal)}" data-cantidad="${actuales.length}" onchange="document.getElementById('f-per-role-aviso').style.display='none'">
+    <option value="">Sin cargar</option>
+    ${fuera?opt(principal,`${principal} (fuera del catálogo)`):''}
+    ${ROLES_CATALOGO.map(r=>opt(r,r)).join('')}
+  </select>
+  <div id="f-per-role-aviso" style="${avisos.length?'':'display:none;'}font-size:11px;color:var(--amber);padding:4px 0 0">${escaparHtml(avisos.join(' '))}</div>`;
+}
+// Tech Stack: primero el catálogo (en el orden de People), después lo que
+// haya cargado fuera de él. Lo que ya tiene la persona va adelante de todo.
+function buildTechStackHTML(v){
+  const actuales=techStack({fields:v||{}});
+  const opciones=[...TECH_STACK_CATALOGO];
+  const yaEsta=x=>opciones.some(o=>o.toLowerCase()===x.toLowerCase());
+  techStacksCargados().forEach(x=>{ if(!yaEsta(x)) opciones.push(x); });
+  const elegidos=actuales.map(x=>opciones.find(o=>o.toLowerCase()===x.toLowerCase())||x);
+  return buildChipsPersonaHTML('f-per-stack',elegidos,opciones);
 }
 
 // "Otro" no abre nada aparte: lleva al mismo input, que es donde se escribe el
-// rol nuevo. Existe porque sin él la posibilidad no se ve — el input parece
-// solo un buscador, y quien carga no tiene por qué adivinar que ahí mismo puede
-// crear un rol que la empresa todavía no tenía.
-function enfocarRolTecnicoNuevo(){
-  const input=document.getElementById('f-per-roltec-nuevo');
-  const aviso=document.getElementById('f-per-roltec-aviso');
+// valor nuevo. Existe porque sin él la posibilidad no se ve — el input parece
+// solo un buscador.
+function enfocarChipNuevo(id){
+  const input=document.getElementById(`${id}-nuevo`);
+  const aviso=document.getElementById(`${id}-aviso`);
   if(!input) return;
   input.focus();
   if(aviso&&!input.value.trim()){
     aviso.style.display='block';
-    aviso.textContent='Escribí el rol nuevo y apretá Enter — queda disponible para el resto del equipo.';
+    aviso.textContent='Escribí el nuevo y apretá Enter — queda disponible para el resto del equipo.';
   }
 }
 
-// El mismo input busca y agrega: con muchos roles cargados, encontrar el que
-// se quiere tildar a ojo entre todos los chips es incómodo. Tipear filtra; si
-// no queda ninguno, Enter lo crea.
-//
-// Los que ya están tildados no se esconden nunca: perder de vista lo que se
-// eligió mientras se busca el siguiente es peor que mostrar un chip de más.
-function filtrarRolesTecnicos(){
-  const q=(document.getElementById('f-per-roltec-nuevo')?.value||'').trim().toLowerCase();
-  const cont=document.querySelector('#f-per-roltec .roltec-chips');
-  const aviso=document.getElementById('f-per-roltec-aviso');
+// Tipear filtra; si no queda ninguno, Enter lo crea. Los ya tildados no se
+// esconden nunca: perder de vista lo elegido es peor que un chip de más.
+function filtrarChipsPersona(id){
+  const q=(document.getElementById(`${id}-nuevo`)?.value||'').trim().toLowerCase();
+  const cont=document.querySelector(`#${id} .roltec-chips`);
+  const aviso=document.getElementById(`${id}-aviso`);
   if(!cont) return;
-  // Las coincidencias se cuentan aparte de lo visible: un chip ya tildado se
-  // muestra igual aunque no coincida, y si contara, "no hay ninguno" no
-  // aparecería nunca mientras haya algo elegido.
   let coincidencias=0, exacto=false;
   cont.querySelectorAll('.roltec-chip').forEach(chip=>{
     const check=chip.querySelector('input[type=checkbox]');
@@ -956,44 +982,110 @@ function filtrarRolesTecnicos(){
   if(!aviso) return;
   if(q&&!exacto){
     aviso.style.display='block';
-    aviso.textContent=coincidencias?`Enter para agregar «${q}» como rol nuevo`:`No hay ninguno que coincida — Enter para agregar «${q}»`;
+    aviso.textContent=coincidencias?`Enter para agregar «${q}» como nuevo`:`No hay ninguno que coincida — Enter para agregar «${q}»`;
   } else {
     aviso.style.display='none';
   }
 }
 
-// Suma un rol escrito a mano como un chip más, ya tildado. No se guarda nada
-// acá: recién se escribe cuando se guarda la persona.
-function agregarRolTecnico(){
-  const input=document.getElementById('f-per-roltec-nuevo');
-  const cont=document.querySelector('#f-per-roltec .roltec-chips');
+// Suma lo escrito como un chip más, ya tildado. No se guarda nada acá: recién
+// se escribe cuando se guarda la persona.
+function agregarChipPersona(id){
+  const input=document.getElementById(`${id}-nuevo`);
+  const cont=document.querySelector(`#${id} .roltec-chips`);
   if(!input||!cont) return;
   const valor=(input.value||'').trim();
   if(!valor) return;
-  const yaEsta=[...cont.querySelectorAll('input[type=checkbox]')]
+  let check=[...cont.querySelectorAll('input[type=checkbox]')]
     .find(c=>c.value.toLowerCase()===valor.toLowerCase());
-  if(yaEsta){
-    // Ya existe como opción: en vez de duplicarlo, se tilda.
-    yaEsta.checked=true;
-  } else {
-    const vacio=cont.querySelector('span');
-    if(vacio) vacio.remove();
+  if(!check){
     const label=document.createElement('label');
     label.className='roltec-chip';
-    label.innerHTML=`<input type="checkbox" value="${valor.replace(/"/g,'&quot;')}" checked>${valor}`;
-    cont.appendChild(label);
+    check=document.createElement('input');
+    check.type='checkbox'; check.value=valor;
+    label.append(check,document.createTextNode(valor));
+    cont.insertBefore(label,cont.querySelector('.roltec-otro'));
   }
+  check.checked=true;
   input.value='';
-  filtrarRolesTecnicos(); // vuelve a mostrar todos, ya sin el filtro escrito
+  filtrarChipsPersona(id); // vuelve a mostrar todos, ya sin el filtro escrito
 }
 
-function leerRolesTecnicosForm(){
-  const cont=document.getElementById('f-per-roltec');
-  if(!cont) return undefined; // el form no tiene el campo: no se toca nada
+// undefined = el form no tiene el campo, no se toca nada.
+function leerChipsPersona(id){
+  const cont=document.getElementById(id);
+  if(!cont) return undefined;
   const marcados=[...cont.querySelectorAll('input[type=checkbox]')].filter(c=>c.checked).map(c=>c.value);
   // Lo que quedó escrito y sin confirmar con Enter también cuenta: nadie
   // debería perder lo que tipeó por no apretar una tecla.
-  const pendiente=(document.getElementById('f-per-roltec-nuevo')?.value||'').trim();
+  const pendiente=(document.getElementById(`${id}-nuevo`)?.value||'').trim();
   if(pendiente&&!marcados.some(m=>m.toLowerCase()===pendiente.toLowerCase())) marcados.push(pendiente);
   return marcados;
+}
+// Devuelve [] / [rol], o undefined si no hay que tocar Role: el form no tiene
+// el campo, o la persona tenía varios valores viejos y nadie cambió el select
+// (escribir uno solo borraría los otros sin que nadie lo haya decidido).
+function leerRolesTecnicosForm(){
+  const sel=document.getElementById('f-per-role');
+  if(!sel) return undefined;
+  const valor=sel.value||'';
+  if(Number(sel.dataset.cantidad||0)>1&&valor===(sel.dataset.inicial||'')) return undefined;
+  return valor?[valor]:[];
+}
+function leerTechStackForm(){ return leerChipsPersona('f-per-stack'); }
+
+// Arma los campos de Role y Tech Stack para Airtable.
+// - Role va como array si la columna sigue siendo selección múltiple, y como
+//   texto si ya es selección única (un array ahí lo rechaza Airtable).
+// - Vacío: en una edición se borra (null); en un alta ni se manda.
+function camposRoleYStack(esEdicion){
+  const out={};
+  const role=leerRolesTecnicosForm();
+  if(role!==undefined){
+    const campo=nombreCampoRole();
+    if(!role.length){ if(esEdicion) out[campo]=null; }
+    else out[campo]=(roleEsSeleccionMultiple()||role.length>1)?role:role[0];
+  }
+  const stack=leerTechStackForm();
+  if(stack!==undefined){
+    const campo=nombreCampoTechStack();
+    if(stack.length) out[campo]=stack;
+    else if(esEdicion) out[campo]=null;
+  }
+  return out;
+}
+
+// Guarda una persona sin que Role o Tech Stack puedan trabar el alta entera.
+// Si Airtable rechaza alguno de esos dos (la columna no existe con ese nombre,
+// o el valor no entra en su tipo), se prueba una vez con el otro formato y, si
+// tampoco, se guarda todo lo demás y se avisa qué quedó sin guardar.
+// Devuelve el aviso (texto) o '' si se guardó completo.
+async function guardarPersonaAirtable(metodo,ruta,fields){
+  const enviar=f=>metodo==='PATCH'?atPatch(ruta,f):atPost(ruta,f);
+  const camposDudosos=[...CAMPOS_ROLE,...CAMPOS_TECH_STACK].filter(c=>c in fields);
+  const formatoProbado=new Set();
+  let intento={...fields};
+  for(let vuelta=0;vuelta<=camposDudosos.length*2;vuelta++){
+    try{
+      await enviar(intento);
+      const faltan=camposDudosos.filter(c=>!(c in intento));
+      return faltan.length?`Guardado ✓ — pero sin ${faltan.join(' ni ')}: Airtable no lo aceptó. Revisá el nombre y el tipo de esa columna.`:'';
+    }catch(e){
+      const msg=String(e?.message||'');
+      // Airtable nombra el campo a veces entre comillas y a veces no.
+      const culpable=camposDudosos.find(c=>c in intento&&msg.includes(c));
+      if(!culpable||(e.status&&e.status!==422)) throw e;
+      const v=intento[culpable];
+      // Primer rechazo por el VALOR (no por el nombre): se prueba el otro
+      // formato, texto↔lista, por si la columna es de otro tipo del esperado.
+      if(!/unknown field/i.test(msg)&&!formatoProbado.has(culpable)&&v!=null){
+        formatoProbado.add(culpable);
+        intento={...intento,[culpable]:Array.isArray(v)?(v.length===1?v[0]:v.join(', ')):[v]};
+        continue;
+      }
+      const {[culpable]:_,...resto}=intento;
+      intento=resto;
+    }
+  }
+  throw new Error('No se pudo guardar la persona en Airtable.');
 }

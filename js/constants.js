@@ -283,3 +283,43 @@ function normalizarEstadoProyecto(estado){
   return PROYECTO_ESTADOS_INACTIVOS.has((estado||'').trim())?'Inactivo':'Activo';
 }
 function proyectoVigente(r){ return normalizarEstadoProyecto(r?.fields?.Estado)==='Activo'; }
+
+// ─── CATÁLOGO DE ROLE Y TECH STACK ───────────────────────────────────────────
+// Definido por People. Role es una lista cerrada: el formulario solo ofrece
+// estos. Tech Stack arranca de esta lista pero admite sumar uno nuevo.
+// Van en el orden en que los pasó People (los más comunes primero), que es
+// como se muestran en el formulario.
+//
+// Si se agrega un rol, sumarlo acá Y como opción de la columna "Role" en
+// Airtable: el Hub no puede leer las opciones de una columna de selección.
+const ROLES_CATALOGO=[
+  'Full Stack Engineer', 'Backend Engineer', 'QA Engineer', 'Frontend Engineer',
+  'Data Analyst', 'DevOps Engineer', 'QA Automation', 'Data Engineer',
+  'Mobile Engineer', 'QA Manual', 'AI Engineer', 'Product Manager',
+  'Cybersecurity Engineer', 'Data Scientist', 'Implementation Specialist',
+  'Project Manager', 'Technical Onboarding Coordinator', 'Technical Support Engineer',
+];
+const TECH_STACK_CATALOGO=[
+  'React', 'Node.js', 'Python', 'JavaScript', '.NET', 'TypeScript', 'Ruby on Rails',
+  'Angular', 'AWS', 'Express', 'Golang', 'Java', 'PHP', 'SQL', 'AI Agents', 'MongoDB',
+  'React Native', 'Test Automation', 'Next.js', 'Vue.js', 'Azure', 'C#', 'CI/CD',
+  'Docker', 'iOS', 'Kotlin', 'Laravel', 'Swift', 'Android Testing', 'API Testing',
+  'Cypress', 'Django', 'FastAPI', 'GCP', 'iOS Testing', 'Kubernetes', 'Mobile Testing',
+  'PostgreSQL', 'Redis', 'Tailwind CSS', 'Vector Databases', 'Web Testing', 'AI Tools',
+  'AWS Lambda', 'AWS SQS', 'BigQuery', 'C++', 'Claude', 'CSS', 'DevOps', 'E2E Testing',
+  'Firebase', 'GitLab', 'Jest', 'Kafka', 'Machine Learning', 'Manual Testing', 'MySQL',
+  'NestJS', 'Playwright', 'Postman', 'Power BI', 'Redux', 'Regression Testing',
+  'REST API', 'Ruby', 'Selenium', 'Spring Boot', 'SQL Server', 'Unit Testing', 'VoIP',
+  'Agile', 'Airflow', 'Android', 'Appium', 'ASP.NET', 'AWS Athena', 'AWS Redshift',
+  'AWS S3', 'AWS SNS', 'Axios', 'Azure Cosmos DB', 'Braintrust', 'BrightScript',
+  'Charles Proxy', 'Cloud Monitoring', 'CrewAI', 'Data Modeling', 'Databricks',
+  'Datadog', 'DBeaver', 'Docker Compose', 'Drupal', 'Elixir', 'Ember.js',
+  'Entity Framework', 'ETL', 'Figma', 'Flutter', 'GraphQL', 'HashiCorp Vault', 'Helm',
+  'Hibernate', 'HTML', 'Jenkins', 'jQuery', 'LangChain', 'Langfuse', 'LLM Fine-Tuning',
+  'LLM Guardrails & Output Validation', 'LLM Integration',
+  'LLM Tracing & Observability', 'Looker', 'Mobile AI', 'MUI', 'Multimodal AI', 'Neo4j',
+  'Oracle', 'Pandas', 'Pytest', 'Qdrant', 'R', 'RAG', 'React Query', 'Sidekiq',
+  'Snowflake', 'Solidity', 'Spark', 'SQLite', 'Tableau', 'Terraform', 'Test Planning',
+  'Testing Library', 'TestNG', 'TestRail', 'Vercel AI SDK', 'WebdriverIO', 'WordPress',
+  'Zustand',
+];

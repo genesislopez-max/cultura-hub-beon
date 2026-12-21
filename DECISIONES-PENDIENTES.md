@@ -157,6 +157,10 @@ No son decisiones: es trabajo en Airtable que el Hub no puede hacer solo.
 
 - **Acceso al Hub cerrado por defecto.** Sin nivel explícito, no se entra. El TEM ve
   sólo Engineers; HR sigue viendo todo en Asistencia a Actividades.
+- **El TEM ve sólo la asistencia de Engineers** en Asistencia a Actividades (y lo
+  mismo en Off Sites, Get Together y Ambassador Week). Como no recibe los datos de
+  Core Team, las cifras de Core Team en las métricas le muestran "—" en vez de un 0%
+  que se leería como "no fue nadie".
 - **Reingresos en Airtable:** el botón Reingreso deja la Fecha de egreso (es el
   registro de su paso anterior) y agrega la Fecha de reingreso. Para que la tabla
   Personas muestre quién está activo, se usa un campo **fórmula** `Estado` que combina

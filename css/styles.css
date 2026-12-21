@@ -728,10 +728,10 @@ textarea.field-input{resize:vertical;min-height:80px;}
 .et-subhead-title{font-size:16px;font-weight:700;color:var(--text);letter-spacing:-0.02em;}
 .et-subhead-count{font-size:12px;font-weight:600;color:var(--blue);background:rgba(58,105,255,.1);padding:4px 11px;border-radius:999px;}
 
-.et-thead{display:grid;grid-template-columns:2.4fr 1.15fr 1.3fr 1.7fr 1.4fr 1.6fr 40px;gap:14px;padding:11px 24px;background:var(--bg);border-top:1px solid var(--border);border-bottom:1px solid var(--border);font-size:11px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:var(--text3);}
+.et-thead{display:grid;grid-template-columns:2.05fr 1.55fr 1.7fr 1.1fr 1.45fr 1.25fr 1.4fr 40px;gap:14px;padding:11px 24px;background:var(--bg);border-top:1px solid var(--border);border-bottom:1px solid var(--border);font-size:11px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:var(--text3);}
 .et-rows{display:flex;flex-direction:column;}
 .et-empty{padding:40px 24px;text-align:center;color:var(--text3);font-size:13px;}
-.et-row{display:grid;grid-template-columns:2.4fr 1.15fr 1.3fr 1.7fr 1.4fr 1.6fr 40px;gap:14px;padding:12px 24px;align-items:center;border-bottom:1px solid var(--border);transition:background 0.15s;}
+.et-row{display:grid;grid-template-columns:2.05fr 1.55fr 1.7fr 1.1fr 1.45fr 1.25fr 1.4fr 40px;gap:14px;padding:12px 24px;align-items:center;border-bottom:1px solid var(--border);transition:background 0.15s;}
 .et-row:last-child{border-bottom:none;}
 .et-row:hover{background:var(--bg);}
 .et-row:hover .et-open{opacity:1;}
@@ -1417,7 +1417,7 @@ textarea.field-input{resize:vertical;min-height:80px;}
      su filtro sigue en la toolbar), así que no se pierde acceso al dato.
      El corte va en 1560px y no más abajo porque una MacBook de 14" reporta
      1512px de ancho, y ahí Proyecto ya se truncaba en todas las filas. */
-  .et-row,.et-thead{grid-template-columns:2.6fr 1.1fr 1.25fr 1.9fr 1.3fr 36px;}
+  .et-row,.et-thead{grid-template-columns:2.25fr 1.55fr 1.7fr 1.1fr 1.6fr 1.2fr 36px;}
   .et-mgr-cell,.et-th-manager{display:none;}
 }
 
@@ -1440,7 +1440,7 @@ textarea.field-input{resize:vertical;min-height:80px;}
   .kanban-board{grid-template-columns:repeat(auto-fit,minmax(196px,1fr));}
   .summary-grid{grid-template-columns:repeat(auto-fit,minmax(196px,1fr));}
   /* Antigüedad es lo próximo más prescindible: también está en la ficha. */
-  .et-row,.et-thead{grid-template-columns:2.8fr 1.1fr 1.25fr 2fr 36px;}
+  .et-row,.et-thead{grid-template-columns:2.3fr 1.55fr 1.7fr 1.1fr 1.7fr 36px;}
   .et-ten-cell,.et-th-antiguedad{display:none;}
 }
 
@@ -1470,4 +1470,11 @@ textarea.field-input{resize:vertical;min-height:80px;}
    badge para que se lea primero qué hace la persona y después con qué. */
 .stack-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;}
 .et-rol-cell .stack-tags{flex-basis:100%;margin-top:0;}
+.et-stack-cell{min-width:0;}
+.et-stack-cell .stack-tags{margin-top:0;}
+.stack-tags .stack-extra{display:none;}
+.stack-tags.abierto .stack-extra{display:inline-block;}
+.stack-mas{padding:1px 7px;border:none;border-radius:6px;background:none;font-family:inherit;font-size:11px;font-weight:700;color:var(--blue);cursor:pointer;white-space:nowrap;}
+.stack-mas:hover{text-decoration:underline;}
+.stack-mas:focus-visible{outline:2px solid var(--blue);outline-offset:1px;}
 .stack-tag{display:inline-block;padding:1px 7px;border:1px solid var(--border);border-radius:6px;font-size:11px;font-weight:600;color:var(--text2);white-space:nowrap;}

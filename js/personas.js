@@ -154,9 +154,25 @@ function roleEsSeleccionMultiple(){
 function badgesRoleHtml(r){
   return rolesTecnicos(r).map(t=>`<span class="badge badge-blue" title="Role"><i class="ti ti-code"></i>${escaparHtml(t)}</span>`).join('');
 }
+// Tech Stack en las tablas: los primeros STACK_VISIBLES y un "+N más" que
+// despliega el resto ahí mismo. Con 8 o 10 tecnologías la fila se volvía una
+// torre y la tabla dejaba de leerse como tabla.
+const STACK_VISIBLES=3;
 function tagsTechStackHtml(r){
   const st=techStack(r);
-  return st.length?`<div class="stack-tags" title="Tech Stack">${st.map(t=>`<span class="stack-tag">${escaparHtml(t)}</span>`).join('')}</div>`:'';
+  if(!st.length) return '';
+  const tag=(t,i)=>`<span class="stack-tag${i>=STACK_VISIBLES?' stack-extra':''}">${escaparHtml(t)}</span>`;
+  const resto=st.length-STACK_VISIBLES;
+  const boton=resto>0
+    ?`<button type="button" class="stack-mas" data-resto="${resto}" onclick="event.stopPropagation();alternarStack(this)" aria-expanded="false">+${resto} más</button>`:'';
+  return`<div class="stack-tags" title="Tech Stack">${st.map(tag).join('')}${boton}</div>`;
+}
+function alternarStack(btn){
+  const cont=btn.closest('.stack-tags');
+  if(!cont) return;
+  const abierto=cont.classList.toggle('abierto');
+  btn.setAttribute('aria-expanded',String(abierto));
+  btn.textContent=abierto?'ver menos':`+${btn.dataset.resto} más`;
 }
 
 // Fila en grid compartida por Engineers & Tech y Core Team — solo cambia
@@ -192,14 +208,16 @@ function personaRowHtml(r, rolBadgeHtml, celdaExtra){
     <div class="et-open"><button onclick="event.stopPropagation();verFichaPersona('${r.id}')"><i class="ti ti-chevron-right"></i></button></div>
   </div>`;
 }
-// En Engineers & Tech esa columna decía "Engineer" en todas las filas: no
-// distinguía a nadie. Ahí va el Role, con el Tech Stack debajo en etiquetas más
-// livianas. Si no hay Role cargado, se dice en vez de mostrar el rol en empresa.
+// Engineers & Tech: Role y Tech Stack en columnas separadas. Antes iban en
+// la misma celda, uno debajo del otro, y las filas quedaban desparejas.
+// Si no hay Role cargado se dice, en vez de mostrar el rol en empresa (que
+// acá es "Engineer" en todas las filas y no distingue a nadie).
 function rowHtmlEng(r){
   const role=rolesTecnicos(r).length
     ?badgesRoleHtml(r)
     :`<span class="badge badge-gray" title="Sin Role cargado"><i class="ti ti-code"></i>Sin role</span>`;
-  return personaRowHtml(r, role+tagsTechStackHtml(r));
+  const stack=tagsTechStackHtml(r)||'<span style="color:var(--text3);font-size:12px">—</span>';
+  return personaRowHtml(r, role, `<div class="et-stack-cell">${stack}</div>`);
 }
 // En Core Team el rol en empresa sí distingue (Manager, Lead, TEM…), así que
 // se queda, y el Role y el Tech Stack se suman cuando la persona los tiene.

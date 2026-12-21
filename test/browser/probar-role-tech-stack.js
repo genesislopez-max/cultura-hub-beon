@@ -2,7 +2,8 @@
 //
 // Se prueba en el Hub de verdad, con Airtable simulado y la columna ya
 // renombrada a "Role" (todavía selección múltiple, como quedó tras renombrar):
-//  1. La tabla de Engineers muestra el Role y, debajo, el Tech Stack.
+//  1. La tabla de Engineers muestra Role y Tech Stack en columnas separadas;
+//     de Tech Stack se ven 3 y un "+N más" despliega el resto.
 //  2. El filtro de Tech Stack filtra.
 //  3. En "Nuevo ingreso", Role es un select con el catálogo cerrado (18).
 //  4. Lo que se manda a Airtable: Role como lista (la columna es múltiple) y
@@ -23,7 +24,7 @@ const persona=(id,nombre,role,stack)=>({id,fields:{Nombre:nombre,'Rol en empresa
 const T={
   Personas:[
     persona('p1','Camila Ríos',['QA'],['Cypress','Playwright']),
-    persona('p2','Lucía Fernández',['Backend'],['Node','AWS']),
+    persona('p2','Lucía Fernández',['Backend'],['Node','AWS','PostgreSQL','Docker','Redis']),
     persona('p3','Martina Paz',null,['React']),
     persona('p4','Tomás Herrera',['QA','MERN'],null),
   ],
@@ -101,17 +102,47 @@ async function cargarIngreso(page){
       await new Promise(r=>setTimeout(r,400));
       const filas=()=>[...document.querySelectorAll('#tbody-personas-eng .et-row')].map(f=>f.innerText.replace(/\s+/g,' ').trim());
       const antes=filas();
+      // Columnas separadas y alineadas con su encabezado, y "+N más" en Tech Stack.
+      const ths=[...document.querySelectorAll('#page-engineers .et-thead > div')];
+      const thStack=ths.find(d=>d.textContent.trim()==='Tech Stack');
+      const thRole=ths.find(d=>d.textContent.trim()==='Role');
+      const filaLucia=[...document.querySelectorAll('#tbody-personas-eng .et-row')].find(f=>f.textContent.includes('Lucía'));
+      const celda=filaLucia?.querySelector('.et-stack-cell');
+      const visibles=()=>celda?[...celda.querySelectorAll('.stack-tag')].filter(t=>t.offsetParent!==null).length:0;
+      const col={
+        hayColumnas:!!thStack&&!!thRole,
+        alineada:!!thStack&&!!celda&&Math.abs(thStack.getBoundingClientRect().left-celda.getBoundingClientRect().left)<2,
+        roleSinStack:!!filaLucia&&!filaLucia.querySelector('.et-rol-cell .stack-tag'),
+        visiblesAntes:visibles(),
+        boton:celda?.querySelector('.stack-mas')?.textContent||'',
+      };
+      celda?.querySelector('.stack-mas')?.click();
+      col.visiblesAbierto=visibles();
+      col.botonAbierto=celda?.querySelector('.stack-mas')?.textContent||'';
+      celda?.querySelector('.stack-mas')?.click();
+      col.visiblesCerrado=visibles();
       const sel=document.getElementById('personas-stack-eng');
       const opciones=sel?[...sel.options].map(o=>o.value):null;
       if(sel){ sel.value='AWS'; sel.dispatchEvent(new Event('change')); }
       await new Promise(r=>setTimeout(r,200));
-      return {antes,opciones,despues:filas()};
+      return {antes,opciones,despues:filas(),col};
     });
     console.log('Filas:',tabla.antes);
     const camila=tabla.antes.find(f=>f.includes('Camila'))||'';
     if(!/QA/.test(camila)||!/Cypress/.test(camila)) fallas.push(`la fila de Camila no muestra Role y Tech Stack: "${camila}"`);
     const martina=tabla.antes.find(f=>f.includes('Martina'))||'';
     if(!/Sin role/.test(martina)) fallas.push(`sin Role cargado debería decir "Sin role": "${martina}"`);
+    const c=tabla.col;
+    console.log('Columnas:',c);
+    if(!c.hayColumnas) fallas.push('la tabla no tiene columnas separadas "Role" y "Tech Stack"');
+    else{
+      if(!c.alineada) fallas.push('la celda de Tech Stack no está alineada con su encabezado');
+      if(!c.roleSinStack) fallas.push('el Tech Stack sigue apareciendo dentro de la celda de Role');
+      if(c.visiblesAntes!==3) fallas.push(`Lucía tiene 5 tecnologías: deberían verse 3 de entrada, se ven ${c.visiblesAntes}`);
+      if(c.boton!=='+2 más') fallas.push(`el botón debería decir "+2 más", dice "${c.boton}"`);
+      if(c.visiblesAbierto!==5||c.botonAbierto!=='ver menos') fallas.push(`"+2 más" debería mostrar las 5 y cambiar a "ver menos": ${c.visiblesAbierto} / "${c.botonAbierto}"`);
+      if(c.visiblesCerrado!==3) fallas.push(`"ver menos" debería volver a 3, quedan ${c.visiblesCerrado}`);
+    }
     if(!tabla.opciones) fallas.push('no existe el filtro de Tech Stack');
     else if(!tabla.opciones.includes('AWS')) fallas.push(`el filtro de Tech Stack no ofrece AWS: ${tabla.opciones}`);
     if(tabla.opciones&&(tabla.despues.length!==1||!tabla.despues[0].includes('Lucía')))

@@ -30,7 +30,10 @@ function calcPctVuelo(nombre, nivel, historial){
 }
 
 async function loadAmbassadors(){
-  const d=await atGet('Ambassador Week').catch(()=>({records:[]}));
+  // Sin .catch: si falla, que se vea el aviso de "No se pudo cargar" y se
+  // pueda reintentar, en vez de mostrar la sección vacía como si no hubiera
+  // registros.
+  const d=await atGet('Ambassador Week');
   cacheAWRaw=(d.records||[]).map(r=>{
     const f={...r.fields};
     if(Array.isArray(f.Persona)){

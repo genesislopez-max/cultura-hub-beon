@@ -8,6 +8,9 @@ process.env.SESSION_SECRET='test-secret';
 
 const {signSession}=require('../api/_lib/session');
 const handler=require('../api/airtable');
+// El proxy guarda un minuto el mapa persona→grupo: cada test arma su propio
+// Personas, así que se arranca siempre sin ese recuerdo.
+test.beforeEach(()=>handler.limpiarCacheGrupos?.());
 
 // Con rol de escritura: los tests de acá abajo verifican cómo se reconstruye la
 // URL de Airtable, no los permisos. Un token sin rol cae en "equipo", que desde
@@ -507,7 +510,9 @@ test('api/airtable: si no se puede resolver quién es quién, falla cerrado', as
     const res=fakeRes();
     await handler({headers:{authorization:`Bearer ${TOKEN_TEM}`},method:'GET',query:{path:'Off Sites'}},res);
     const body=typeof res.body==='string'?JSON.parse(res.body):res.body;
-    assert.equal(body.records.length,0,'sin poder resolver el grupo, no se manda nada');
+    assert.equal((body.records||[]).length,0,'sin poder resolver el grupo, no se manda nada');
+    // Y se avisa con error: una lista vacía parecía "no hay registros".
+    assert.equal(res.statusCode,503);
   }finally{ global.fetch=original; }
 });
 
@@ -674,6 +679,60 @@ test('api/airtable: si una página de Personas falla, se falla cerrado', async()
     const res=fakeRes();
     await handler({headers:{authorization:`Bearer ${TOKEN_TEM}`},method:'GET',query:{path:'Get Together'}},res);
     const body=typeof res.body==='string'?JSON.parse(res.body):res.body;
+    // Falla cerrado (no manda ningún registro), pero con error: una lista
+    // vacía se confundía con "no hay registros" y la sección se veía
+    // incompleta sin aviso.
+    assert.equal(res.statusCode,503);
     assert.equal((body.records||[]).length,0);
+    assert.equal(body.error?.origen,'hub');
+  }finally{ global.fetch=original; }
+});
+
+test('api/airtable: varias páginas seguidas leen Personas una sola vez', async()=>{
+  // Asistencia a Actividades llega en muchas páginas de 100. Si cada una
+  // vuelve a leer Personas entera, se pasan los 5 pedidos por segundo de
+  // Airtable y algunas páginas fallan.
+  const original=global.fetch;
+  let pedidosPersonas=0;
+  global.fetch=async(url)=>{
+    const u=String(url);
+    if(/\/Personas(\?|$)/.test(u)){
+      pedidosPersonas++;
+      return {ok:true,status:200,json:async()=>({records:[{id:ID_DEV,fields:{Nombre:'Una Dev','Rol en empresa':'Engineer'}}]})};
+    }
+    return {ok:true,status:200,text:async()=>JSON.stringify({records:[{id:'a',fields:{Persona:[ID_DEV]}}],offset:'sigue'})};
+  };
+  try{
+    for(let i=0;i<5;i++){
+      const res=fakeRes();
+      await handler({headers:{authorization:`Bearer ${TOKEN_TEM}`},method:'GET',query:{path:'Asistencia a Actividades',offset:String(i)}},res);
+      assert.equal(res.statusCode,200);
+      assert.equal(res.body.records.length,1,`página ${i}`);
+      assert.equal(res.body.offset,'sigue','el offset tiene que seguir viajando para la próxima página');
+    }
+    assert.equal(pedidosPersonas,1);
+  }finally{ global.fetch=original; }
+});
+
+test('api/airtable: una lectura fallida de Personas no queda guardada', async()=>{
+  const original=global.fetch;
+  let intento=0;
+  global.fetch=async(url)=>{
+    const u=String(url);
+    if(/\/Personas(\?|$)/.test(u)){
+      intento++;
+      if(intento===1) return {ok:false,status:429,json:async()=>({})};
+      return {ok:true,status:200,json:async()=>({records:[{id:ID_DEV,fields:{Nombre:'Una Dev','Rol en empresa':'Engineer'}}]})};
+    }
+    return {ok:true,status:200,text:async()=>JSON.stringify({records:[{id:'a',fields:{Persona:[ID_DEV]}}]})};
+  };
+  try{
+    const r1=fakeRes();
+    await handler({headers:{authorization:`Bearer ${TOKEN_TEM}`},method:'GET',query:{path:'Off Sites'}},r1);
+    assert.equal(r1.statusCode,503);
+    const r2=fakeRes();
+    await handler({headers:{authorization:`Bearer ${TOKEN_TEM}`},method:'GET',query:{path:'Off Sites'}},r2);
+    assert.equal(r2.statusCode,200);
+    assert.equal(r2.body.records.length,1);
   }finally{ global.fetch=original; }
 });

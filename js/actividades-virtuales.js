@@ -5,7 +5,10 @@
 // cuánta gente estaba activa (Personas: Fecha de ingreso/egreso) en la fecha
 // del evento, así no hace falta guardar quién NO fue.
 async function loadActividadesVirtuales(){
-  const d=await atGet('Asistencia a Actividades','&sort[0][field]=Fecha&sort[0][direction]=desc').catch(()=>({records:[]}));
+  // Sin .catch: si falla, que se vea el aviso de "No se pudo cargar" y se
+  // pueda reintentar, en vez de mostrar la sección vacía como si no hubiera
+  // registros.
+  const d=await atGet('Asistencia a Actividades','&sort[0][field]=Fecha&sort[0][direction]=desc');
   cacheAVRaw=(d.records||[]).map(r=>{
     const f={...r.fields};
     if(Array.isArray(f.Persona)){

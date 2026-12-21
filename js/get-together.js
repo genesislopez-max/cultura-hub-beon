@@ -1,6 +1,9 @@
 // ─── GET TOGETHER ─────────────────────────────────────────────────────────────
 async function loadGetTogether(){
-  const d=await atGet('Get Together','&sort[0][field]=Fecha&sort[0][direction]=desc').catch(()=>({records:[]}));
+  // Sin .catch: si falla, que se vea el aviso de "No se pudo cargar" y se
+  // pueda reintentar, en vez de mostrar la sección vacía como si no hubiera
+  // registros.
+  const d=await atGet('Get Together','&sort[0][field]=Fecha&sort[0][direction]=desc');
   cacheGetTogetherRaw=(d.records||[]).map(r=>{
     const f={...r.fields};
     // BEONer: linked record → resolver ID a nombre

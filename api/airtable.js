@@ -131,6 +131,27 @@ function normalizarNombrePersona(valor){
     .replace(/\s+/g,' ').trim().toLowerCase();
 }
 const MAX_PAGINAS_PERSONAS=50;
+// El mapa se guarda un minuto en memoria. Cada página de una tabla (100
+// registros) es un pedido aparte al proxy, y cada uno volvía a leer Personas
+// entera: Asistencia a Actividades, con muchas páginas, multiplicaba los
+// pedidos a Airtable, que corta a los 5 por segundo. Cuando cortaba, esa
+// página llegaba vacía y la sección se veía incompleta sin ningún aviso.
+// Pedidos simultáneos comparten la misma lectura en curso.
+const VIGENCIA_GRUPOS_MS=60*1000;
+let cacheGrupos={base:null,vence:0,mapa:null,enCurso:null};
+function limpiarCacheGrupos(){ cacheGrupos={base:null,vence:0,mapa:null,enCurso:null}; }
+async function grupoPorPersonaCacheado(token,base){
+  const ahora=Date.now();
+  if(cacheGrupos.base===base&&cacheGrupos.mapa&&ahora<cacheGrupos.vence) return cacheGrupos.mapa;
+  if(cacheGrupos.base===base&&cacheGrupos.enCurso) return cacheGrupos.enCurso;
+  const enCurso=fetchGrupoPorPersona(token,base).then(mapa=>{
+    // Un fallo no se guarda: el próximo pedido vuelve a intentar.
+    cacheGrupos=mapa?{base,vence:Date.now()+VIGENCIA_GRUPOS_MS,mapa,enCurso:null}:{base:null,vence:0,mapa:null,enCurso:null};
+    return mapa;
+  });
+  cacheGrupos={...cacheGrupos,base,enCurso};
+  return enCurso;
+}
 async function fetchGrupoPorPersona(token,base){
   try{
     const porNombre={}, porId={};
@@ -167,12 +188,12 @@ function grupoDeReferencia(valor,mapa){
 // Deja solo los registros de gente del grupo permitido. Alguien que no
 // matchea con nadie de Personas NO pasa: no se puede afirmar de qué grupo es,
 // y en una restricción de acceso la duda se resuelve del lado seguro.
+// Devuelve null si no se pudo resolver el grupo de nadie: el caller responde
+// con error en vez de una página vacía, para que el Hub avise y deje
+// reintentar (una página vacía se confundía con "no hay registros").
 async function filtrarPorGrupoDePersona(tabla,campo,grupoPermitido,data,token,base){
-  const mapa=await fetchGrupoPorPersona(token,base);
-  if(!mapa){
-    data.records=[]; // fail closed — no se pudo resolver el grupo de nadie
-    return data;
-  }
+  const mapa=await grupoPorPersonaCacheado(token,base);
+  if(!mapa) return null;
   data.records=(data.records||[]).filter(r=>grupoDeReferencia(r.fields?.[campo],mapa)===grupoPermitido);
   return data;
 }
@@ -322,6 +343,12 @@ module.exports=async(req,res)=>{
       if(grupoFijoDelRol&&TABLAS_GRUPO_PERSONA[tabla]){
         const filtrado=await filtrarPorGrupoDePersona(
           tabla,TABLAS_GRUPO_PERSONA[tabla],grupoFijoDelRol,data,token,base);
+        if(!filtrado){
+          // Falla cerrado: no se manda nada sin verificar. Pero con error, no
+          // con una lista vacía que parece "no hay registros".
+          res.status(503).json({error:{origen:'hub',message:'No se pudo verificar a qué grupo pertenece cada persona. Volvé a entrar a la sección en unos segundos.'}});
+          return;
+        }
         res.status(airtableRes.status).json(filtrado);
         return;
       }
@@ -335,4 +362,5 @@ module.exports=async(req,res)=>{
 
 module.exports.grupoBeneficiosEfectivo=grupoBeneficiosEfectivo;
 module.exports.normalizarNombrePersona=normalizarNombrePersona;
+module.exports.limpiarCacheGrupos=limpiarCacheGrupos;
 module.exports.intentaEscribirAcceso=intentaEscribirAcceso;

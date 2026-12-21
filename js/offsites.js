@@ -1,6 +1,9 @@
 // ─── OFF SITES ────────────────────────────────────────────────────────────────
 async function loadOffsites(){
-  const d=await atGet('Off Sites','&sort[0][field]=Fecha inicio&sort[0][direction]=desc').catch(()=>({records:[]}));
+  // Sin .catch: si falla, que se vea el aviso de "No se pudo cargar" y se
+  // pueda reintentar, en vez de mostrar la sección vacía como si no hubiera
+  // registros.
+  const d=await atGet('Off Sites','&sort[0][field]=Fecha inicio&sort[0][direction]=desc');
   // Resolver linked record IDs a nombres reales
   cacheOSRaw=(d.records||[]).map(r=>{
     const f={...r.fields};

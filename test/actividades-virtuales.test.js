@@ -255,3 +255,19 @@ test('asistenciaPorGrupoAV: el conteo nunca supera el universo', ()=>{
   assert.ok(a.asistieron<=a.universo,`${a.asistieron} de ${a.universo}`);
   assert.equal(a.pct,100);
 });
+
+// ─── El TEM no recibe las asistencias de Core Team ───────────────────────────
+// El servidor le filtra Asistencia a Actividades a gente de Engineers. Sin los
+// datos de Core Team, su % daba "0 de N · 0%", que se lee como "no fue nadie".
+test('asistenciaPorGrupoAV: para el TEM, Core Team no tiene cifra; Engineers sí', ()=>{
+  const personas=[P('Ana'),P('Carla',{'Rol en empresa':'Core Team'})];
+  const ctx=ctxAV(personas);
+  // El TEM solo recibe la fila de Ana: la de Carla la filtra el servidor.
+  const e=Object.values(ctx.agruparAVPorEvento([fila('Ana','All Hands','2026-08-19','Todos')]))[0];
+  ctx.rolUsuarioActual=()=>'tem';
+  assert.equal(ctx.asistenciaPorGrupoAV(e,'Core Team'),null);
+  assert.equal(ctx.asistenciaPorGrupoAV(e,'Engineers & Tech').pct,100);
+  // Full sí ve Core Team (y con todos los datos, el 0% sería real).
+  ctx.rolUsuarioActual=()=>'full';
+  assert.equal(ctx.asistenciaPorGrupoAV(e,'Core Team').pct,0);
+});

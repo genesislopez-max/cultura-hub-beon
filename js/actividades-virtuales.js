@@ -157,7 +157,15 @@ function universoAV(evento,grupo){
 // UN grupo, el otro no tiene porcentaje. Antes se calculaba igual y daba 0%,
 // que se leía como "no fue nadie" cuando en realidad era "no estaban
 // invitados" (un All Hands solo para Core Team mostraba 0% en Engineers).
+// El TEM recibe del servidor solo las asistencias de gente de Engineers (ver
+// GRUPO_PERSONA_POR_ROL en api/airtable.js). Para Core Team no tiene los
+// datos: calcular su % daba "0 de 40 · 0%", que se lee como "no fue nadie".
+// Para ese rol, las cifras de Core Team no se muestran.
+function veAsistenciaCoreTeamAV(){
+  return !(typeof rolUsuarioActual==='function'&&rolUsuarioActual()==='tem');
+}
 function asistenciaPorGrupoAV(evento,grupo){
+  if(grupo==='Core Team'&&!veAsistenciaCoreTeamAV()) return null;
   const dirigidoA=evento.grupo||'Todos';
   if(grupo&&dirigidoA!=='Todos'&&dirigidoA!==grupo) return null;
   const universo=universoAV(evento,grupo);
@@ -521,6 +529,8 @@ function renderAVMetricasQ(){
   const promCore=promPorGrupoAV(eventos,'Core Team');
   const promEng=promPorGrupoAV(eventos,'Engineers & Tech');
   document.getElementById('avq-prom-core').textContent=promCore!=null?`${promCore}%`:'—';
+  const subCore=document.getElementById('avq-prom-core')?.parentElement?.querySelector('.metric-sub');
+  if(subCore) subCore.textContent=veAsistenciaCoreTeamAV()?'promedio por actividad':'no incluido en tu acceso';
   document.getElementById('avq-prom-eng').textContent=promEng!=null?`${promEng}%`:'—';
 
   const ranking=eventos.sort((a,b)=>b.asistentes.length-a.asistentes.length);

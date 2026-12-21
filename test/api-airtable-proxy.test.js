@@ -592,3 +592,88 @@ test('api/airtable: intentaEscribirAcceso mira el campo, no el valor', ()=>{
   // Y es solo de Personas: no hay otro "Acceso" que decida quién entra
   assert.equal(f('Beneficios',{fields:{Acceso:'Full'}}),false);
 });
+
+// ─── Registros que guardan a la persona como VÍNCULO a Personas ─────────────
+// Airtable no manda el nombre de un "link to another record" sino el ID
+// ("recXXXX"). El filtro comparaba ese ID contra nombres, no matcheaba nunca
+// y, al fallar cerrado, el TEM veía Get Together, Off Sites, Ambassador Week y
+// Asistencia vacías para todos — también en las fichas por persona.
+//
+// Y Personas tiene más de 100 registros: Airtable la devuelve en páginas, y
+// solo se leía la primera.
+const ID_DEV='recDEV0000000001A', ID_MGR='recMGR0000000002B', ID_PAG2='recPAG2000000003C';
+function conPersonasPaginadas(registros){
+  const pagina1=[
+    {id:ID_DEV,fields:{Nombre:'Una Dev','Rol en empresa':'Engineer'}},
+    {id:ID_MGR,fields:{Nombre:'Un Manager','Rol en empresa':'Manager'}},
+  ];
+  const pagina2=[{id:ID_PAG2,fields:{Nombre:'Cesar Segunda Pagina','Rol en empresa':'Engineer'}}];
+  const pedidosPersonas=[];
+  const fetchImpl=async(url)=>{
+    const u=String(url);
+    if(/\/Personas(\?|$)/.test(u)){
+      pedidosPersonas.push(u);
+      const cuerpo=u.includes('offset=pag2')?{records:pagina2}:{records:pagina1,offset:'pag2'};
+      return {ok:true,status:200,json:async()=>cuerpo,text:async()=>JSON.stringify(cuerpo)};
+    }
+    return {ok:true,status:200,text:async()=>JSON.stringify({records:registros})};
+  };
+  return {fetchImpl,pedidosPersonas};
+}
+async function idsConPaginas(token,tabla,registros){
+  const original=global.fetch;
+  const {fetchImpl,pedidosPersonas}=conPersonasPaginadas(registros);
+  global.fetch=fetchImpl;
+  try{
+    const res=fakeRes();
+    await handler({headers:{authorization:`Bearer ${token}`},method:'GET',query:{path:tabla}},res);
+    const body=typeof res.body==='string'?JSON.parse(res.body):res.body;
+    return {ids:(body.records||[]).map(r=>r.id).join('|'),pedidosPersonas};
+  }finally{ global.fetch=original; }
+}
+
+test('api/airtable: el TEM ve los registros que vinculan a la persona por ID', async()=>{
+  const casos=[
+    ['Get Together','BEONer'],
+    ['Off Sites','Persona'],
+    ['Ambassador Week','Persona'],
+    ['Asistencia a Actividades','Persona'],
+  ];
+  for(const [tabla,campo] of casos){
+    const registros=[{id:'dev',fields:{[campo]:[ID_DEV]}},{id:'mgr',fields:{[campo]:[ID_MGR]}}];
+    const {ids}=await idsConPaginas(TOKEN_TEM,tabla,registros);
+    assert.equal(ids,'dev',`${tabla}: el de Engineers pasa, el de Core Team no`);
+  }
+});
+
+test('api/airtable: se lee Personas entera, no solo la primera página', async()=>{
+  const registros=[
+    {id:'pag2Vinculo',fields:{BEONer:[ID_PAG2]}},
+    {id:'pag2Nombre',fields:{BEONer:'Cesar Segunda Pagina'}},
+  ];
+  const {ids,pedidosPersonas}=await idsConPaginas(TOKEN_TEM,'Get Together',registros);
+  assert.equal(ids,'pag2Vinculo|pag2Nombre');
+  assert.equal(pedidosPersonas.length,2);
+});
+
+test('api/airtable: un ID que no es de nadie en Personas sigue sin pasar', async()=>{
+  const registros=[{id:'dev',fields:{BEONer:[ID_DEV]}},{id:'fantasma',fields:{BEONer:['recNOEXISTE00000Z']}}];
+  const {ids}=await idsConPaginas(TOKEN_TEM,'Get Together',registros);
+  assert.equal(ids,'dev');
+});
+
+test('api/airtable: si una página de Personas falla, se falla cerrado', async()=>{
+  const original=global.fetch;
+  global.fetch=async(url)=>{
+    const u=String(url);
+    if(u.includes('offset=')) return {ok:false,status:500,json:async()=>({}),text:async()=>'{}'};
+    if(/\/Personas(\?|$)/.test(u)) return {ok:true,status:200,json:async()=>({records:[],offset:'x'})};
+    return {ok:true,status:200,text:async()=>JSON.stringify({records:[{id:'a',fields:{BEONer:[ID_DEV]}}]})};
+  };
+  try{
+    const res=fakeRes();
+    await handler({headers:{authorization:`Bearer ${TOKEN_TEM}`},method:'GET',query:{path:'Get Together'}},res);
+    const body=typeof res.body==='string'?JSON.parse(res.body):res.body;
+    assert.equal((body.records||[]).length,0);
+  }finally{ global.fetch=original; }
+});

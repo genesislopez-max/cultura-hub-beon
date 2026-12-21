@@ -112,33 +112,59 @@ async function fetchGrupoPorBeneficioId(token,base){
   }
 }
 
-// Nombre normalizado → grupo, a partir de Personas. Mismo criterio de
-// normalización que el cliente (acentos, mayúsculas y espacios de más), porque
-// estos registros guardan el nombre escrito a mano y "Jesús" y "Jesus" son la
-// misma persona.
-async function fetchGrupoPorPersona(token,base){
-  try{
-    const r=await fetch(`https://api.airtable.com/v0/${base}/Personas`,{headers:{'Authorization':`Bearer ${token}`}});
-    if(!r.ok) return null;
-    const data=await r.json();
-    const mapa={};
-    (data.records||[]).forEach(rec=>{
-      const nombre=normalizarNombrePersona(rec.fields?.Nombre);
-      if(nombre) mapa[nombre]=grupoDeRolEmpresa(rec.fields?.['Rol en empresa']||'');
-    });
-    return mapa;
-  }catch(e){
-    return null;
-  }
-}
-
+// Persona → grupo, a partir de Personas. Se indexa de dos formas, porque
+// estas tablas guardan a la persona de dos maneras distintas:
+// - por NOMBRE escrito a mano (Off Sites, Ambassador Week…): mismo criterio de
+//   normalización que el cliente (acentos, mayúsculas y espacios de más),
+//   porque "Jesús" y "Jesus" son la misma persona.
+// - por VÍNCULO a Personas (Get Together.BEONer, y cualquier otra que se haya
+//   pasado a "link to another record"): Airtable no manda el nombre sino el
+//   ID del registro ("recXXXX"). Comparar ese ID contra nombres no matcheaba
+//   nunca y, al fallar cerrado, el TEM veía la sección entera vacía.
+//
+// Personas tiene más de 100 registros, que es lo que Airtable devuelve por
+// página: se recorren todas. Con solo la primera, quien cayera en la segunda
+// quedaba sin grupo y sus registros desaparecían para el TEM.
 function normalizarNombrePersona(valor){
   const v=Array.isArray(valor)?valor[0]:valor;
   return String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
     .replace(/\s+/g,' ').trim().toLowerCase();
 }
+const MAX_PAGINAS_PERSONAS=50;
+async function fetchGrupoPorPersona(token,base){
+  try{
+    const porNombre={}, porId={};
+    let offset='';
+    for(let pagina=0;pagina<MAX_PAGINAS_PERSONAS;pagina++){
+      const url=`https://api.airtable.com/v0/${base}/Personas${offset?`?offset=${encodeURIComponent(offset)}`:''}`;
+      const r=await fetch(url,{headers:{'Authorization':`Bearer ${token}`}});
+      if(!r.ok) return null;
+      const data=await r.json();
+      (data.records||[]).forEach(rec=>{
+        const grupo=grupoDeRolEmpresa(rec.fields?.['Rol en empresa']||'');
+        const nombre=normalizarNombrePersona(rec.fields?.Nombre);
+        if(nombre) porNombre[nombre]=grupo;
+        if(rec.id) porId[rec.id]=grupo;
+      });
+      if(!data.offset) return {porNombre,porId};
+      offset=data.offset;
+    }
+    return null; // demasiadas páginas: algo anda mal, se falla cerrado
+  }catch(e){
+    return null;
+  }
+}
 
-// Deja solo los registros de gente del grupo permitido. Un nombre que no
+// El grupo de quien figura en un registro, sea por vínculo o por nombre.
+const RE_ID_AIRTABLE=/^rec[A-Za-z0-9]{14}$/;
+function grupoDeReferencia(valor,mapa){
+  const v=String((Array.isArray(valor)?valor[0]:valor)||'').trim();
+  if(!v) return undefined;
+  if(RE_ID_AIRTABLE.test(v)||mapa.porId[v]) return mapa.porId[v];
+  return mapa.porNombre[normalizarNombrePersona(v)];
+}
+
+// Deja solo los registros de gente del grupo permitido. Alguien que no
 // matchea con nadie de Personas NO pasa: no se puede afirmar de qué grupo es,
 // y en una restricción de acceso la duda se resuelve del lado seguro.
 async function filtrarPorGrupoDePersona(tabla,campo,grupoPermitido,data,token,base){
@@ -147,10 +173,7 @@ async function filtrarPorGrupoDePersona(tabla,campo,grupoPermitido,data,token,ba
     data.records=[]; // fail closed — no se pudo resolver el grupo de nadie
     return data;
   }
-  data.records=(data.records||[]).filter(r=>{
-    const nombre=normalizarNombrePersona(r.fields?.[campo]);
-    return !!nombre&&mapa[nombre]===grupoPermitido;
-  });
+  data.records=(data.records||[]).filter(r=>grupoDeReferencia(r.fields?.[campo],mapa)===grupoPermitido);
   return data;
 }
 

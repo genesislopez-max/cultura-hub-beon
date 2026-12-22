@@ -1167,6 +1167,12 @@ function esBeneficioConQuarterAuto(nombreBeneficio){
 // Por eso el monto va sin "/año", la fecha es la de publicación (y no un
 // "activo desde"), y lleva el link al post — ver los helpers de presentación en
 // js/side-panel.js.
+// Un workshop (o taller) es un evento puntual: alguien que hizo dos tiene dos
+// registros, no dos períodos que "corren a la vez". Se paga por uso.
+function esBeneficioWorkshop(nombreBeneficio){
+  const k=normalizarBeneficioKey(nombreBeneficio);
+  return k.includes('workshop')||k.includes('taller');
+}
 function esBeneficioBlogpost(nombreBeneficio){
   const k=normalizarBeneficioKey(nombreBeneficio);
   return k==='blogpost'||k==='blogposts';
@@ -1527,8 +1533,13 @@ function accesosPorPersonaCredenciales(asignaciones){
 //
 // Esa diferencia ya la sabe esBeneficioPorUnidad, así que se reusa en vez de
 // mantener otra lista de nombres que después se desincroniza.
+//
+// AI Tools tampoco: sus asignaciones se SUMAN. Ampliarle a alguien de $10 a
+// $20 por mes deja una segunda asignación de $10 que corre junto con la
+// primera, y el encabezado del grupo ya lo muestra así ("$20/mes"). Que
+// coexistan es lo correcto, no una fecha mal cargada.
 function esBeneficioDePeriodo(nombreBeneficio){
-  return !esBeneficioPorUnidad(nombreBeneficio);
+  return !esBeneficioPorUnidad(nombreBeneficio)&&!esBeneficioMensual(nombreBeneficio);
 }
 
 // Un período sin baja no terminó: llega hasta hoy y sigue. Para compararlo con
@@ -1696,7 +1707,7 @@ function esBeneficioOneTime(nombreBeneficio){
 //               se va gastando con cada certificación.
 //   Mensual   → AI Tools.
 //   Única vez → Hardware Bonus (un tope que se gasta en una o varias compras).
-//   Por uso   → Udemy, Blogpost, O'Reilly y Pluralsight: cada uso es un pago
+//   Por uso   → Udemy, Blogpost, Workshops, O'Reilly y Pluralsight: cada uso es un pago
 //               aparte (volver a compartir las mismas credenciales no cuenta
 //               como otro uso: ver sumarMontosAsignados).
 const PERIODICIDADES={
@@ -1749,6 +1760,7 @@ function esBeneficioPorUnidad(nombreBeneficio){
   // nombres que después se desincronizan.
   return esBeneficioConQuarterAuto(nombreBeneficio)
     ||esBeneficioBlogpost(nombreBeneficio)
+    ||esBeneficioWorkshop(nombreBeneficio)
     ||esBeneficioCertifications(nombreBeneficio)
     ||esBeneficioOneTime(nombreBeneficio);
 }

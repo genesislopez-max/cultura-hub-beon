@@ -575,7 +575,7 @@ function renderBenefCatalogo(){
     const f=r.fields;
     const g=f.Grupo||'Ambos';
     const nivel=f['Nivel Loyalty']||'';
-    const valor=montoCatalogoBenef(f);
+    const valor=montoCatalogoBenef(f,seccionGrupo);
     const activo=(f.Estado||'Activo')==='Activo';
     const est=estiloCategoria(f.Categoría);
     const statusBg=activo?'var(--chip-green-bg)':'var(--chip-amber-bg)';
@@ -598,6 +598,7 @@ function renderBenefCatalogo(){
       <div style="font-size:12px;line-height:1.5;color:var(--text3);margin-bottom:12px;min-height:32px">${f.Descripción||''}</div>
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--border)">
         <span style="font-size:11px;font-weight:600;color:${est.accent};padding:3px 8px;border-radius:6px;background:${est.tinte}">${f.Categoría||'—'}</span>
+        ${chipPeriodicidadBenef(f.Beneficio)}
         <span style="font-size:11px;font-weight:500;color:var(--text2);padding:3px 8px;border-radius:6px;background:var(--bg)">${(!nivel||nivel==='Todos')?'Todos los niveles':`desde ${nivel}`}</span>
         <span style="font-size:11px;font-weight:500;color:var(--text2);padding:3px 8px;border-radius:6px;background:var(--bg)">${g}</span>
         ${valor?`<span style="margin-left:auto;font-size:12px;font-weight:600;color:var(--text2)">${valor}</span>`:''}
@@ -672,9 +673,10 @@ function abrirBenefDetalleModal(id,seccionGrupo){
   // En Hardware Bonus la mitad del contenido es justamente quién NO lo tiene,
   // así que "Quién tiene este beneficio" decía menos de lo que se muestra.
   const sub=document.getElementById('benef-detalle-sub');
-  if(sub) sub.textContent=esBeneficioOneTime(r.fields.Beneficio)
+  if(sub) sub.textContent=(esBeneficioOneTime(r.fields.Beneficio)
     ?'Quién lo tiene, quién ya aplica y quién todavía no'
-    :'Quién tiene este beneficio';
+    :'Quién tiene este beneficio')
+    +` · ${PERIODICIDADES[periodicidadBenef(r.fields.Beneficio)].etiqueta}: ${ayudaPeriodicidadBenef(r.fields.Beneficio).replace(/^./,c=>c.toLowerCase())}`;
   poblarSelectorTEM('benef-detalle-tem');
   document.getElementById('benef-detalle-tem').value='';
   pintarBenefDetalle('');
@@ -1444,13 +1446,23 @@ function sumarMontosAsignados(asignaciones,catalogo){
 //   AI Tools → por mes · Hardware Bonus → tope de única vez
 //   por unidad (Udemy, Certifications, credenciales) → lo que sale cada uno
 //   el resto (Terapia, Clases de Inglés…) → cupo anual
-function montoCatalogoBenef(f){
+function montoCatalogoBenef(f,grupo){
+  const nombre=f?.Beneficio||'';
+  // Certifications es un tope anual por nivel: decir "$X c/u" con el Valor del
+  // catálogo contradecía a la ficha ("Presupuesto usado (anual)").
+  if(esBeneficioCertifications(nombre)){
+    const rango=topeAnualCertificationsTexto(grupo);
+    if(rango) return rango;
+    const v=Number(f?.Valor||0);
+    return v?`$${v.toLocaleString('es-AR')}/año`:'';
+  }
   const valor=Number(f?.Valor||0);
   if(!valor) return '';
-  const nombre=f.Beneficio||'';
   const cifra=`$${valor.toLocaleString('es-AR')}`;
   if(esBeneficioMensual(nombre)) return `${cifra}/mes`;
   if(esBeneficioOneTime(nombre)) return `${cifra} de tope`;
+  // Una licencia por persona: "c/u" chocaba con la etiqueta "Única vez".
+  if(esBeneficioCredenciales(nombre)) return `${cifra} por persona`;
   return esBeneficioPorUnidad(nombre)?`${cifra} c/u`:`${cifra}/año`;
 }
 function esBeneficioCredenciales(nombreBeneficio){
@@ -1676,6 +1688,53 @@ function esBeneficioMensual(nombreBeneficio){
 function esBeneficioOneTime(nombreBeneficio){
   return normalizarBeneficioKey(nombreBeneficio).startsWith('hardware');
 }
+// ─── Periodicidad: una sola respuesta para "¿cada cuánto?" ────────────────────
+// En el catálogo convivían "/año", "c/u", "de tope" y "/mes" sin una etiqueta
+// que dijera de qué tipo es cada beneficio, y Certifications se leía "c/u" en
+// la tarjeta pero "Presupuesto usado (anual)" en la ficha de cada persona.
+// Esta función es la que decide; la tarjeta, el modal y la ficha la usan.
+//   Anual     → un cupo que se renueva cada año (Terapia, Clases de Inglés…).
+//               Certifications también: es un tope anual según el nivel, que
+//               se va gastando con cada certificación.
+//   Mensual   → AI Tools.
+//   Única vez → Hardware Bonus (un tope que se gasta en una o varias compras)
+//               y O'Reilly/Pluralsight (una licencia por persona).
+//   Por uso   → Udemy y Blogpost: cada curso o publicación es un pago aparte.
+const PERIODICIDADES={
+  anual:    {etiqueta:'Anual',    icono:'ti-refresh',        ayuda:'Se renueva cada año'},
+  mensual:  {etiqueta:'Mensual',  icono:'ti-calendar-month', ayuda:'Se cubre por mes'},
+  unica:    {etiqueta:'Única vez',icono:'ti-flag',           ayuda:'Se otorga una sola vez'},
+  porUso:   {etiqueta:'Por uso',  icono:'ti-receipt',        ayuda:'Cada uso es un pago aparte'},
+};
+function periodicidadBenef(nombreBeneficio){
+  if(esBeneficioMensual(nombreBeneficio)) return 'mensual';
+  if(esBeneficioOneTime(nombreBeneficio)||esBeneficioCredenciales(nombreBeneficio)) return 'unica';
+  if(esBeneficioCertifications(nombreBeneficio)) return 'anual';
+  if(esBeneficioPorUnidad(nombreBeneficio)) return 'porUso';
+  return 'anual';
+}
+function ayudaPeriodicidadBenef(nombreBeneficio){
+  if(esBeneficioCertifications(nombreBeneficio)) return 'Tope anual según el nivel: se va gastando con cada certificación';
+  if(esBeneficioOneTime(nombreBeneficio)) return 'Un tope por única vez, que se puede gastar en varias compras';
+  if(esBeneficioCredenciales(nombreBeneficio)) return 'Una licencia por persona: volver a compartirla no es otro pago';
+  return PERIODICIDADES[periodicidadBenef(nombreBeneficio)].ayuda;
+}
+function chipPeriodicidadBenef(nombreBeneficio){
+  const p=PERIODICIDADES[periodicidadBenef(nombreBeneficio)];
+  return `<span class="chip-periodo" title="${escaparHtml(ayudaPeriodicidadBenef(nombreBeneficio))}"><i class="ti ${p.icono}"></i>${p.etiqueta}</span>`;
+}
+// Certifications: el tope lo pone el nivel (Presupuesto Loyalty → "Tope anual
+// capacitación"), no el Valor del catálogo. Se muestra el rango del grupo.
+function topeAnualCertificationsTexto(grupo){
+  const topes=(cachePresupuestoLoyalty||[])
+    .filter(r=>!grupo||grupo==='Ambos'||r.fields.Grupo===grupo)
+    .map(r=>Number(r.fields['Tope anual capacitación']||0)).filter(t=>t>0);
+  if(!topes.length) return '';
+  const min=Math.min(...topes), max=Math.max(...topes);
+  const f=n=>`$${n.toLocaleString('es-AR')}`;
+  return min===max?`${f(min)}/año`:`${f(min)} a ${f(max)}/año`;
+}
+
 // Beneficios que se pagan por unidad y no por año: el monto es lo que costó
 // ESA cosa concreta —un curso de Udemy, una certificación, una publicación, una
 // compra del Hardware Bonus— y no un cupo anual. Mostrarlos con "/año" dice

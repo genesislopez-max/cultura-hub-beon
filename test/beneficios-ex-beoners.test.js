@@ -247,7 +247,9 @@ test('cada tarjeta del catálogo dice en qué unidad está su valor', ()=>{
   assert.equal(ctx.montoCatalogoBenef({Beneficio:'Terapia',Valor:600}),'$600/año');
   assert.equal(ctx.montoCatalogoBenef({Beneficio:'Hardware Bonus',Valor:500}),'$500 de tope');
   assert.equal(ctx.montoCatalogoBenef({Beneficio:'Udemy Courses',Valor:50}),'$50 c/u');
-  assert.equal(ctx.montoCatalogoBenef({Beneficio:'Courses/Certifications',Valor:400}),'$400 c/u');
+  // Certifications es un tope ANUAL (según el nivel): ya no se lee "c/u".
+  // Sin Presupuesto Loyalty cargado, cae al Valor del catálogo, por año.
+  assert.equal(ctx.montoCatalogoBenef({Beneficio:'Courses/Certifications',Valor:400}),'$400/año');
   // Sin valor cargado no se inventa nada.
   assert.equal(ctx.montoCatalogoBenef({Beneficio:'Terapia'}),'');
   assert.equal(ctx.montoCatalogoBenef({Beneficio:'Terapia',Valor:0}),'');

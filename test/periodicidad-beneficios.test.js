@@ -24,8 +24,8 @@ test('cada beneficio tiene una periodicidad: Anual, Mensual, Única vez o Por us
     'Certifications Sponsorship':'anual',
     'AI Tools':'mensual',
     'Hardware Bonus':'unica',
-    "O'Reilly":'unica',
-    'Pluralsight':'unica',
+    "O'Reilly":'porUso',
+    'Pluralsight':'porUso',
     'Udemy Courses':'porUso',
     'Blogpost':'porUso',
   };
@@ -55,6 +55,7 @@ test('Certifications muestra el tope anual por nivel de su grupo, no el Valor "c
   // Los demás no cambian.
   assert.equal(ctx.montoCatalogoBenef({Beneficio:'Terapia',Valor:600},'Engineers'),'$600/año');
   assert.equal(ctx.montoCatalogoBenef({Beneficio:'Udemy Courses',Valor:50},'Engineers'),'$50 c/u');
-  // O'Reilly/Pluralsight: una licencia por persona, coherente con "Única vez".
-  assert.equal(ctx.montoCatalogoBenef({Beneficio:"O'Reilly",Valor:300},'Engineers'),'$300 por persona');
+  // O'Reilly/Pluralsight son Por uso, como Udemy: "c/u".
+  assert.equal(ctx.montoCatalogoBenef({Beneficio:"O'Reilly",Valor:300},'Engineers'),'$300 c/u');
+  assert.match(ctx.chipPeriodicidadBenef('Pluralsight'),/>Por uso</);
 });

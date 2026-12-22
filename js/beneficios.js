@@ -1461,8 +1461,6 @@ function montoCatalogoBenef(f,grupo){
   const cifra=`$${valor.toLocaleString('es-AR')}`;
   if(esBeneficioMensual(nombre)) return `${cifra}/mes`;
   if(esBeneficioOneTime(nombre)) return `${cifra} de tope`;
-  // Una licencia por persona: "c/u" chocaba con la etiqueta "Única vez".
-  if(esBeneficioCredenciales(nombre)) return `${cifra} por persona`;
   return esBeneficioPorUnidad(nombre)?`${cifra} c/u`:`${cifra}/año`;
 }
 function esBeneficioCredenciales(nombreBeneficio){
@@ -1697,9 +1695,10 @@ function esBeneficioOneTime(nombreBeneficio){
 //               Certifications también: es un tope anual según el nivel, que
 //               se va gastando con cada certificación.
 //   Mensual   → AI Tools.
-//   Única vez → Hardware Bonus (un tope que se gasta en una o varias compras)
-//               y O'Reilly/Pluralsight (una licencia por persona).
-//   Por uso   → Udemy y Blogpost: cada curso o publicación es un pago aparte.
+//   Única vez → Hardware Bonus (un tope que se gasta en una o varias compras).
+//   Por uso   → Udemy, Blogpost, O'Reilly y Pluralsight: cada uso es un pago
+//               aparte (volver a compartir las mismas credenciales no cuenta
+//               como otro uso: ver sumarMontosAsignados).
 const PERIODICIDADES={
   anual:    {etiqueta:'Anual',    icono:'ti-refresh',        ayuda:'Se renueva cada año'},
   mensual:  {etiqueta:'Mensual',  icono:'ti-calendar-month', ayuda:'Se cubre por mes'},
@@ -1708,7 +1707,7 @@ const PERIODICIDADES={
 };
 function periodicidadBenef(nombreBeneficio){
   if(esBeneficioMensual(nombreBeneficio)) return 'mensual';
-  if(esBeneficioOneTime(nombreBeneficio)||esBeneficioCredenciales(nombreBeneficio)) return 'unica';
+  if(esBeneficioOneTime(nombreBeneficio)) return 'unica';
   if(esBeneficioCertifications(nombreBeneficio)) return 'anual';
   if(esBeneficioPorUnidad(nombreBeneficio)) return 'porUso';
   return 'anual';
@@ -1716,7 +1715,7 @@ function periodicidadBenef(nombreBeneficio){
 function ayudaPeriodicidadBenef(nombreBeneficio){
   if(esBeneficioCertifications(nombreBeneficio)) return 'Tope anual según el nivel: se va gastando con cada certificación';
   if(esBeneficioOneTime(nombreBeneficio)) return 'Un tope por única vez, que se puede gastar en varias compras';
-  if(esBeneficioCredenciales(nombreBeneficio)) return 'Una licencia por persona: volver a compartirla no es otro pago';
+  if(esBeneficioCredenciales(nombreBeneficio)) return 'Cada acceso es un pago aparte; volver a compartir las mismas credenciales no cuenta como otro';
   return PERIODICIDADES[periodicidadBenef(nombreBeneficio)].ayuda;
 }
 function chipPeriodicidadBenef(nombreBeneficio){

@@ -1478,3 +1478,9 @@ textarea.field-input{resize:vertical;min-height:80px;}
 .stack-mas:hover{text-decoration:underline;}
 .stack-mas:focus-visible{outline:2px solid var(--blue);outline-offset:1px;}
 .stack-tag{display:inline-block;padding:1px 7px;border:1px solid var(--border);border-radius:6px;font-size:11px;font-weight:600;color:var(--text2);white-space:nowrap;}
+
+/* Periodicidad de un beneficio en el catálogo: Anual, Mensual, Única vez o Por
+   uso. Siempre en el mismo lugar de la tarjeta, para distinguirlos de un
+   vistazo. */
+.chip-periodo{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;color:var(--text2);padding:3px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg2);}
+.chip-periodo i{font-size:12px;}

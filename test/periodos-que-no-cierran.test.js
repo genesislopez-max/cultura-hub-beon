@@ -192,7 +192,22 @@ test('no marca la fila que está bien',()=>{
 test('se revisa en los beneficios que describen un período',()=>{
   assert.equal(ctx.esBeneficioDePeriodo('Clases de Inglés'),true);
   assert.equal(ctx.esBeneficioDePeriodo('Terapia'),true);
-  assert.equal(ctx.esBeneficioDePeriodo('AI Tools'),true);
+});
+
+// Reportado: Anthony Dugarte con AI Tools $10 desde el 19/04/2023 y otros $10
+// desde el 10/06/2026. Es una ampliación: las dos corren juntas y suman $20/mes.
+test('AI Tools NO se revisa: sus asignaciones se suman',()=>{
+  assert.equal(ctx.esBeneficioDePeriodo('AI Tools'),false);
+  assert.equal(ctx.esBeneficioDePeriodo('AI Tools – Claude'),false);
+});
+
+// Reportado: Enrique Arrieta con más de un workshop. Cada workshop es un
+// evento puntual, no un período.
+test('los workshops NO se revisan: son de uso único',()=>{
+  for(const n of ['Workshop','Workshops','Workshops técnicos','Talleres']){
+    assert.equal(ctx.esBeneficioDePeriodo(n),false,n);
+    assert.equal(ctx.periodicidadBenef(n),'porUso',n);
+  }
 });
 
 test('y NO en los que se pagan por unidad',()=>{

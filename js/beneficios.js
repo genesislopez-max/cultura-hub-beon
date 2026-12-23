@@ -1173,6 +1173,12 @@ function esBeneficioWorkshop(nombreBeneficio){
   const k=normalizarBeneficioKey(nombreBeneficio);
   return k.includes('workshop')||k.includes('taller');
 }
+// AI Path: el programa de cursos de IA. Se paga en cuotas mensuales (por
+// ejemplo $50 en sept, oct, nov y dic): cada cuota es un pago aparte, no un
+// período que corre. Accounting registra sólo el mes, no el día.
+function esBeneficioAIPath(nombreBeneficio){
+  return normalizarBeneficioKey(nombreBeneficio).startsWith('aipath');
+}
 function esBeneficioBlogpost(nombreBeneficio){
   const k=normalizarBeneficioKey(nombreBeneficio);
   return k==='blogpost'||k==='blogposts';
@@ -1275,7 +1281,16 @@ function asignacionesAnterioresAlIngreso(asignaciones){
 // beneficios de la persona —están asignadas— pero el monto se cuenta una sola
 // vez, en Certifications Sponsorship, que es el tope que efectivamente
 // consumen.
+//
+// AI Path tampoco: es un programa de la empresa, no parte del cupo anual de
+// beneficios de cada persona. Sí aparece en su lista de beneficios.
 function consumeTopeBeneficios(nombreBeneficio){
+  return !esBeneficioCertifications(nombreBeneficio)&&!esBeneficioAIPath(nombreBeneficio);
+}
+// Qué va en la lista de beneficios de la card de una persona. Es otra
+// pregunta que la del tope: AI Path no consume el tope pero se lista igual.
+// Sólo las certificaciones van aparte, en su propia sección.
+function vaEnListaDeBeneficios(nombreBeneficio){
   return !esBeneficioCertifications(nombreBeneficio);
 }
 // ─── Cierre automático al dejar BEON ─────────────────────────────────────────
@@ -1707,7 +1722,7 @@ function esBeneficioOneTime(nombreBeneficio){
 //               se va gastando con cada certificación.
 //   Mensual   → AI Tools.
 //   Única vez → Hardware Bonus (un tope que se gasta en una o varias compras).
-//   Por uso   → Udemy, Blogpost, Workshops, O'Reilly y Pluralsight: cada uso es un pago
+//   Por uso   → Udemy, Blogpost, Workshops, AI Path, O'Reilly y Pluralsight: cada uso es un pago
 //               aparte (volver a compartir las mismas credenciales no cuenta
 //               como otro uso: ver sumarMontosAsignados).
 const PERIODICIDADES={
@@ -1761,6 +1776,7 @@ function esBeneficioPorUnidad(nombreBeneficio){
   return esBeneficioConQuarterAuto(nombreBeneficio)
     ||esBeneficioBlogpost(nombreBeneficio)
     ||esBeneficioWorkshop(nombreBeneficio)
+    ||esBeneficioAIPath(nombreBeneficio)
     ||esBeneficioCertifications(nombreBeneficio)
     ||esBeneficioOneTime(nombreBeneficio);
 }

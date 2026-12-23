@@ -11,6 +11,13 @@ function toast(msg,err=false){
   t.textContent=msg;t.style.background=err?'var(--red)':'var(--dark)';
   t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3500);
 }
+// Sólo mes y año ("sept 2024"), para datos donde no se sabe el día.
+function fmtMesAnio(d){
+  if(!d) return '—';
+  const dt=new Date(String(d).slice(0,10)+'T12:00:00');
+  if(isNaN(dt)) return '—';
+  return dt.toLocaleDateString('es-AR',{month:'short',year:'numeric'}).replace('.','');
+}
 function fmt(d){if(!d)return'—';const dt=new Date(d+'T12:00:00');return dt.toLocaleDateString('es-AR',{day:'2-digit',month:'short',year:'numeric'});}
 
 // ¿Esta persona ya había ingresado (y todavía no se había ido) en la fecha

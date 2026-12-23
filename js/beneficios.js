@@ -1173,6 +1173,12 @@ function esBeneficioWorkshop(nombreBeneficio){
   const k=normalizarBeneficioKey(nombreBeneficio);
   return k.includes('workshop')||k.includes('taller');
 }
+// AI Path: el programa de cursos de IA. Se paga en cuotas mensuales (por
+// ejemplo $50 en sept, oct, nov y dic): cada cuota es un pago aparte, no un
+// período que corre. Accounting registra sólo el mes, no el día.
+function esBeneficioAIPath(nombreBeneficio){
+  return normalizarBeneficioKey(nombreBeneficio).startsWith('aipath');
+}
 function esBeneficioBlogpost(nombreBeneficio){
   const k=normalizarBeneficioKey(nombreBeneficio);
   return k==='blogpost'||k==='blogposts';
@@ -1707,7 +1713,7 @@ function esBeneficioOneTime(nombreBeneficio){
 //               se va gastando con cada certificación.
 //   Mensual   → AI Tools.
 //   Única vez → Hardware Bonus (un tope que se gasta en una o varias compras).
-//   Por uso   → Udemy, Blogpost, Workshops, O'Reilly y Pluralsight: cada uso es un pago
+//   Por uso   → Udemy, Blogpost, Workshops, AI Path, O'Reilly y Pluralsight: cada uso es un pago
 //               aparte (volver a compartir las mismas credenciales no cuenta
 //               como otro uso: ver sumarMontosAsignados).
 const PERIODICIDADES={
@@ -1761,6 +1767,7 @@ function esBeneficioPorUnidad(nombreBeneficio){
   return esBeneficioConQuarterAuto(nombreBeneficio)
     ||esBeneficioBlogpost(nombreBeneficio)
     ||esBeneficioWorkshop(nombreBeneficio)
+    ||esBeneficioAIPath(nombreBeneficio)
     ||esBeneficioCertifications(nombreBeneficio)
     ||esBeneficioOneTime(nombreBeneficio);
 }

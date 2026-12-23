@@ -804,6 +804,7 @@ function periodoBenefAsignado(fields,nombreBeneficio,finEnBeon,primeraFechaCrede
     return fechaAct?`Fecha de publicación: ${fmt(fechaAct)}`:'Sin fecha de publicación';
   }
   const etiquetaPuntual=esBeneficioUdemy(nombreBeneficio)?'Solicitado el'
+    :esBeneficioAIPath(nombreBeneficio)?'Pago de'
     // Una sola palabra para Courses/Certifications en todo el Hub: la sección
     // Certifications Sponsorship dice "Utilizado el", y esta rama tiene que
     // decir lo mismo si alguna vez vuelve a renderizar uno (hoy no los
@@ -829,7 +830,11 @@ function periodoBenefAsignado(fields,nombreBeneficio,finEnBeon,primeraFechaCrede
 
   if(etiquetaPuntual){
     if(!fechaAct) return 'Sin fecha registrada';
-    const base=`${etiquetaPuntual} ${fmt(fechaAct)}`;
+    // AI Path: Accounting registra sólo el mes de la cuota. Mostrar un día
+    // ("1 de sept") diría algo que no se sabe.
+    const base=esBeneficioAIPath(nombreBeneficio)
+      ?`${etiquetaPuntual} ${fmtMesAnio(fechaAct)}`
+      :`${etiquetaPuntual} ${fmt(fechaAct)}`;
     // El hecho ya ocurrió y su fecha no cambia: el curso se compró, las
     // credenciales se compartieron. Pero si la persona dejó BEON, eso no es
     // parte de lo que se le cubre hoy, y el badge ya dice "Inactivo" — sin

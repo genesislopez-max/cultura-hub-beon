@@ -1281,7 +1281,16 @@ function asignacionesAnterioresAlIngreso(asignaciones){
 // beneficios de la persona —están asignadas— pero el monto se cuenta una sola
 // vez, en Certifications Sponsorship, que es el tope que efectivamente
 // consumen.
+//
+// AI Path tampoco: es un programa de la empresa, no parte del cupo anual de
+// beneficios de cada persona. Sí aparece en su lista de beneficios.
 function consumeTopeBeneficios(nombreBeneficio){
+  return !esBeneficioCertifications(nombreBeneficio)&&!esBeneficioAIPath(nombreBeneficio);
+}
+// Qué va en la lista de beneficios de la card de una persona. Es otra
+// pregunta que la del tope: AI Path no consume el tope pero se lista igual.
+// Sólo las certificaciones van aparte, en su propia sección.
+function vaEnListaDeBeneficios(nombreBeneficio){
   return !esBeneficioCertifications(nombreBeneficio);
 }
 // ─── Cierre automático al dejar BEON ─────────────────────────────────────────

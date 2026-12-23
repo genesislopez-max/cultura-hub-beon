@@ -267,7 +267,7 @@ async function verBenefPersona(nombre, grupo, nivel){
   // abajo, con su tope y su detalle. Mostrarlas en los dos lados repetía el
   // mismo registro dos veces en la misma card.
   const benefNoCert=benefAsig.filter(a=>
-    consumeTopeBeneficios(beneficioDeAsignacion(a,catalogoBenef).nombre));
+    vaEnListaDeBeneficios(beneficioDeAsignacion(a,catalogoBenef).nombre));
   // Beneficios distintos, que es lo que muestra la lista de abajo: agrupa por
   // beneficio, así que 12 cursos de Udemy son UNA fila. El número decía 15
   // arriba de tres filas.
@@ -808,7 +808,7 @@ function periodoBenefAsignado(fields,nombreBeneficio,finEnBeon,primeraFechaCrede
     // Una sola palabra para Courses/Certifications en todo el Hub: la sección
     // Certifications Sponsorship dice "Utilizado el", y esta rama tiene que
     // decir lo mismo si alguna vez vuelve a renderizar uno (hoy no los
-    // muestra: quedan fuera de la lista por consumeTopeBeneficios).
+    // muestra: quedan fuera de la lista por vaEnListaDeBeneficios).
     :esBeneficioCertifications(nombreBeneficio)?'Utilizado el'
     // La primera dice que se compartieron; las posteriores, que se
     // recompartieron. Son la misma cuenta, no un acceso nuevo.

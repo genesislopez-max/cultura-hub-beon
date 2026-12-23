@@ -35,3 +35,28 @@ test('la fila dice el mes del pago, sin inventar el día', ()=>{
 test('el catálogo lo muestra por cuota', ()=>{
   assert.equal(ctx.montoCatalogoBenef({Beneficio:'AI Path',Valor:50},'Engineers'),'$50 c/u');
 });
+
+// Decisión de People: AI Path no consume el "Tope anual beneficios" de la
+// persona. Pero sigue apareciendo en su lista de beneficios: son preguntas
+// distintas, y por eso son dos funciones.
+test('AI Path no suma contra el tope anual de beneficios', ()=>{
+  const catalogo=[
+    {id:'recAIP',fields:{Beneficio:'AI Path',Valor:50}},
+    {id:'recTER',fields:{Beneficio:'Terapia',Valor:600}},
+  ];
+  const asignaciones=[
+    {fields:{Persona:'Ana',Beneficio:['recAIP'],Monto:50}},
+    {fields:{Persona:'Ana',Beneficio:['recAIP'],Monto:50}},
+    {fields:{Persona:'Ana',Beneficio:['recTER'],Monto:600}},
+  ];
+  assert.equal(ctx.consumeTopeBeneficios('AI Path'),false);
+  assert.equal(ctx.sumarMontosAsignados(asignaciones,catalogo),600);
+});
+
+test('pero sigue en la lista de beneficios de la persona', ()=>{
+  assert.equal(ctx.vaEnListaDeBeneficios('AI Path'),true);
+  assert.equal(ctx.vaEnListaDeBeneficios('Terapia'),true);
+  // Las certificaciones siguen aparte, en su propia sección.
+  assert.equal(ctx.vaEnListaDeBeneficios('Courses/Certifications'),false);
+  assert.equal(ctx.consumeTopeBeneficios('Courses/Certifications'),false);
+});

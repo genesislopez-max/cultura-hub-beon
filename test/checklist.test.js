@@ -141,7 +141,7 @@ test('getItemsMap: "Sacar del doc de Rewards Program", "Eliminar de Brevo", "Avi
   assert.equal(rewards.l,'https://docs.google.com/spreadsheets/d/1VzmvwzYDnBwEOfaai40kzZEbY_M311rpRI-YHndTOWc/edit?gid=304848196#gid=304848196');
   assert.equal(brevo.l,'https://app.brevo.com/contact/list');
   assert.equal(billy.l,'https://beonstudio.slack.com/team/U02P92EEQ2H');
-  assert.equal(hof.l,'https://sites.google.com/beon.studio/internalsite/loyalty-program/hall-of-fame?authuser=0');
+  assert.equal(hof.l,'https://internal.beon.tech/loyalty-program/hall-of-fame');
 });
 
 test('getActiveIndexes: en Egreso no incluye las posiciones de los ítems dados de baja', ()=>{

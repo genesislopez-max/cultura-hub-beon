@@ -1484,3 +1484,7 @@ textarea.field-input{resize:vertical;min-height:80px;}
    vistazo. */
 .chip-periodo{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;color:var(--text2);padding:3px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg2);}
 .chip-periodo i{font-size:12px;}
+
+/* El Role de la persona en las filas de Cumpleaños y Aniversarios, entre el
+   nombre y su TEM. */
+.fila-role{font-size:11.5px;font-weight:600;color:var(--text-eng-accent);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}

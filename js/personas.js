@@ -129,6 +129,16 @@ function rolesTecnicos(r){ return comoLista(valorDeCampos(r?.fields,CAMPOS_ROLE)
 function techStack(r){ return comoLista(valorDeCampos(r?.fields,CAMPOS_TECH_STACK)); }
 function rolTecnicoTexto(r){ return rolesTecnicos(r).join(' · '); }
 function techStackTexto(r){ return techStack(r).join(' · '); }
+// El rol que se muestra al lado del nombre en listas como Cumpleaños y
+// Aniversarios: el Role si está cargado. Si no, para Core Team el rol en
+// empresa (Manager, TEM…), que ahí sí distingue; para un Engineer sin Role no
+// se muestra nada, porque "Engineer" lo dirían todas las filas.
+function roleParaMostrar(r){
+  const role=rolTecnicoTexto(r);
+  if(role) return role;
+  const rolEmpresa=String(r?.fields?.['Rol en empresa']||'').trim();
+  return rolEmpresa&&CORE_TEAM_ROLES.has(rolEmpresa)?rolEmpresa:'';
+}
 function rolesTecnicosCargados(){
   return [...new Set((cachePersonasRaw||[]).flatMap(rolesTecnicos))].sort((a,b)=>a.localeCompare(b,'es'));
 }

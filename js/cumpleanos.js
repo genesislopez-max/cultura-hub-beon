@@ -11,7 +11,7 @@ async function loadCumpleanos(personas){
     const fecha=f['Fecha de cumpleaños'];
     const days=daysTo(fecha);
     const proximo=new Date(now.getTime()+days*86400000);
-    return{nombre:f.Nombre,fecha,days,proximo,grupo:CORE_TEAM_ROLES.has(rol)?'core':'eng',manager:f.Manager||''};
+    return{nombre:f.Nombre,fecha,days,proximo,grupo:CORE_TEAM_ROLES.has(rol)?'core':'eng',manager:f.Manager||'',role:roleParaMostrar(r)};
   }).sort((a,b)=>a.days-b.days);
   cacheCumpleRows=rows;
   poblarSelectorTEM('cumple-tem');
@@ -119,6 +119,7 @@ function filaCumpleRow(r){
       ${avH(r.nombre)}
       <div class="cumple-row-info">
         <div class="cumple-row-name">${r.nombre}</div>
+        ${r.role?`<div class="fila-role" title="Role">${escaparHtml(r.role)}</div>`:''}
         ${r.manager?`<div class="cumple-row-manager">${r.manager}</div>`:''}
       </div>
     </div>

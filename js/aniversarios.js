@@ -27,7 +27,7 @@ async function loadAniversarios(personas){
     const anivEsteAño=new Date(ing);anivEsteAño.setFullYear(now.getFullYear());
     const años=anivEsteAño<now?añosAct+1:añosAct;
     if(años===0)return null;
-    return{nombre:f.Nombre,fecha:f['Fecha de ingreso'],años,days:daysTo(f['Fecha de ingreso']),manager:f.Manager||'',isMile:ANIV_MILE.includes(años)};
+    return{nombre:f.Nombre,fecha:f['Fecha de ingreso'],años,days:daysTo(f['Fecha de ingreso']),manager:f.Manager||'',role:roleParaMostrar(r),isMile:ANIV_MILE.includes(años)};
   }).filter(Boolean).sort((a,b)=>a.days-b.days);
   cacheAnivRows=rows;
   poblarSelectorTEM('aniv-tem');
@@ -158,6 +158,7 @@ function filaAnivRow(r,now){
       ${avH(r.nombre)}
       <div class="aniv-row-info">
         <div class="aniv-row-name">${r.nombre}</div>
+        ${r.role?`<div class="fila-role" title="Role">${escaparHtml(r.role)}</div>`:''}
         ${r.manager?`<div class="aniv-row-manager">${r.manager}</div>`:''}
       </div>
     </div>
@@ -232,6 +233,7 @@ function exportarAniversariosExcel(){
   const now=new Date();now.setHours(0,0,0,0);
   const filas=filtrados.slice().sort((a,b)=>a.days-b.days).map(r=>({
     Persona:r.nombre,
+    Role:r.role||'',
     Manager:r.manager||'',
     'Fecha de ingreso':fmt(r.fecha),
     'Próximo aniversario':proximoAnivDe(r,now).toLocaleDateString('es-AR',{day:'2-digit',month:'short',year:'numeric'}),
@@ -239,7 +241,7 @@ function exportarAniversariosExcel(){
     Hito:r.isMile?'Sí':'No',
   }));
   const ws=XLSX.utils.json_to_sheet(filas);
-  ws['!cols']=[{wch:26},{wch:22},{wch:16},{wch:18},{wch:8},{wch:8}];
+  ws['!cols']=[{wch:26},{wch:24},{wch:22},{wch:16},{wch:18},{wch:8},{wch:8}];
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,ws,'Aniversarios');
   XLSX.writeFile(wb,'Aniversarios.xlsx');

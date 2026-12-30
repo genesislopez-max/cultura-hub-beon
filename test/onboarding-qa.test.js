@@ -43,10 +43,12 @@ test('el paso existe y está en Primer día',()=>{
   assert.ok(ETAPAS.includes(paso[0].e),'su etapa tiene que existir');
 });
 
-test('el paso va ÚLTIMO en el catálogo',()=>{
-  // Es lo que evita que aparecer o no corra la posición de los demás.
-  assert.equal(ITEMS[ITEMS.length-1].soloQA,true,
-    'el paso de Q&A tiene que ser el último de ITEMS_INGRESO_MAP');
+test('el paso va al final del catálogo: después sólo hay pasos agregados más tarde',()=>{
+  // Agregarlo en el medio habría corrido las posiciones ya guardadas. Después
+  // de él se sumó el de #Devs, que no lo afecta.
+  const i=ITEMS.findIndex(it=>it.soloQA);
+  assert.ok(i>=0,'tiene que existir');
+  assert.deepEqual(ITEMS.slice(i+1).map(it=>it.t).join('|'),'Agregar al canal #Devs en Slack');
 });
 
 test('el paso dice el canal en palabras, no el ID',()=>{
@@ -72,7 +74,9 @@ test('un ID que no tiene forma de canal no se convierte en link',()=>{
 
 // ── Quién lo ve ──
 
-const pasosDe=(rol,esQA)=>ctx.getItems('Ingreso',rol,esQA);
+// Los pasos que se VEN: el de Q&A, para quien no es Q&A, queda en su lugar
+// pero inactivo (ver getItemsMap).
+const pasosDe=(rol,esQA)=>ctx.getItemsMap('Ingreso',rol,esQA).filter(it=>it.activo!==false).map(it=>it.t);
 
 test('aparece sólo para quien es Q&A',()=>{
   const texto=ctx.textoPasoCanalQA();
@@ -102,12 +106,16 @@ test('no se cuela en el checklist de egreso',()=>{
 test('los pasos de siempre quedan en la misma posición',()=>{
   // Es LA prueba de este cambio: alguien con el onboarding a medias no puede
   // ver sus tildes corridos porque se agregó un paso.
-  const sinQA=pasosDe('Engineer',false);
-  const conQA=pasosDe('Engineer',true);
-  sinQA.forEach((paso,i)=>assert.equal(conQA[i],paso,
-    `el paso ${i} cambió: "${paso}" pasó a ser "${conQA[i]}"`));
-  assert.equal(conQA.length,sinQA.length+1,'sólo tendría que sumar uno');
-  assert.equal(conQA[conQA.length-1],ctx.textoPasoCanalQA());
+  // Con o sin Q&A, cada paso ocupa la MISMA posición: el de Q&A está en las
+  // dos listas (para quien no es Q&A, oculto). Así cambiarle el Role a alguien
+  // no corre ningún tilde, tampoco los de los pasos que van después.
+  const sinQA=ctx.getItems('Ingreso','Engineer',false);
+  const conQA=ctx.getItems('Ingreso','Engineer',true);
+  assert.equal(sinQA.join('|'),conQA.join('|'));
+  // Lo único que cambia es si se ve.
+  const vSin=pasosDe('Engineer',false), vCon=pasosDe('Engineer',true);
+  assert.equal(vCon.length,vSin.length+1,'sólo tendría que sumar uno visible');
+  assert.ok(vCon.includes(ctx.textoPasoCanalQA())&&!vSin.includes(ctx.textoPasoCanalQA()));
 });
 
 test('el progreso guardado sigue significando lo mismo',()=>{

@@ -28,10 +28,14 @@ function textoPasoCanalQA(){ return 'Agregar al canal de Q&A en Slack'; }
 // Sólo arma el link si el ID tiene forma de ID de canal de Slack (C público,
 // G privado, seguido de mayúsculas y dígitos). Lo que no tenga esa forma no
 // llega a un href: mejor un paso sin link que un link roto.
-function linkCanalQA(idCanal=CANAL_QA_ID){
+function linkCanalSlack(idCanal){
   const id=String(idCanal||'').trim();
   return /^[CG][A-Z0-9]{6,}$/.test(id)?`${SLACK_WORKSPACE}/archives/${id}`:'';
 }
+function linkCanalQA(idCanal=CANAL_QA_ID){ return linkCanalSlack(idCanal); }
+// El canal #Devs, para todo ingreso con perfil Engineer. Mismo criterio que el
+// de Q&A: por ID, que no cambia si renombran el canal.
+const CANAL_DEVS_ID='C02E05G1DLL';
 
 // ─── CHECKLIST MAP ────────────────────────────────────────────────────────────
 const ITEMS_INGRESO_MAP=[
@@ -63,6 +67,9 @@ const ITEMS_INGRESO_MAP=[
   // ItemsCompletados guarda posiciones, así que un paso en el medio correría
   // todo lo ya tildado. Último, aparecer o no sólo mueve su propia posición.
   {t:textoPasoCanalQA(),                                                                                                               e:'Primer día', r:['todos'], soloQA:true, l:linkCanalQA()||undefined},
+  // Va después del de Q&A, que para quien no es Q&A queda oculto pero en su
+  // lugar (ver getItemsMap): así esta posición es la misma sea o no Q&A.
+  {t:'Agregar al canal #Devs en Slack',                                                                                                e:'Primer día', r:['Engineer','Ambos'], l:linkCanalSlack(CANAL_DEVS_ID)||undefined},
 ];
 // Los "activo:false" se dejan en el array (no se borran) para no correr el
 // índice de los que ya estaban guardados en ItemsCompletados de checklists
@@ -101,15 +108,21 @@ const ETAPAS_EGRESO=['Aviso dado','En proceso','Offboarding completo'];
 // mismo valor. ItemsCompletados guarda posiciones, así que si la tarjeta del
 // kanban contara con el paso y el modal sin él, los tildes se correrían de
 // lugar entre una vista y la otra.
+//
+// El paso de Q&A, para quien no es Q&A, no se saca: queda en su lugar como
+// inactivo (oculto y fuera del progreso). Si se sacara, todo lo que viene
+// después —el paso de #Devs— cambiaría de posición según la persona fuera o no
+// Q&A, y si le cambiaran el Role los tildes se correrían.
 function getItemsMap(tipo,rol,esQA){
   if(tipo==='Egreso') return ITEMS_EGRESO_MAP;
-  const seen=new Set();
-  return ITEMS_INGRESO_MAP.filter(it=>{
+  const seen=new Set(), items=[];
+  for(const it of ITEMS_INGRESO_MAP){
     const aplica=it.r.includes('todos')||it.r.includes(rol);
-    if(!aplica||seen.has(it.t)) return false;
-    if(it.soloQA&&!esQA) return false;
-    seen.add(it.t); return true;
-  });
+    if(!aplica||seen.has(it.t)) continue;
+    seen.add(it.t);
+    items.push(it.soloQA&&!esQA?{...it,activo:false}:it);
+  }
+  return items;
 }
 function getItems(tipo,rol,esQA){return getItemsMap(tipo,rol,esQA).map(it=>it.t);}
 

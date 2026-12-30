@@ -80,8 +80,11 @@ const T={Personas:PERSONAS,Checklist:CHECKLIST,Beneficios:[],'Beneficios Asignad
         // Sin texto que buscar no "tiene el paso": includes('') da siempre
         // true y el chequeo reportaría que todos lo tienen.
         tienePaso:!!textoPaso&&lim(document.getElementById('cl-items')).includes(textoPaso),
-        // El link al canal, si está: el href de algún <a> que lleve a Slack.
-        linkCanal:([...document.querySelectorAll('#cl-items a[href*="slack.com/archives/"]')]
+        // El link al canal de Q&A, si está. Se busca ESE canal y no cualquier
+        // link a Slack: el paso de #Devs también lleva uno.
+        linkCanal:([...document.querySelectorAll('#cl-items a[href*="/archives/C0CLJAL7XRU"]')]
+          .map(a=>a.getAttribute('href'))[0])||'',
+        linkDevs:([...document.querySelectorAll('#cl-items a[href*="/archives/C02E05G1DLL"]')]
           .map(a=>a.getAttribute('href'))[0])||'',
       };
       closeChecklistOverlay();
@@ -131,6 +134,14 @@ const T={Personas:PERSONAS,Checklist:CHECKLIST,Beneficios:[],'Beneficios Asignad
   NO_QA.forEach(n=>{
     const m=r.modales[n];
     if(m&&m.linkCanal) fallas.push(`${n} no es Q&A y tiene el link al canal`);
+  });
+
+  // 2c · Todas las tarjetas son de perfil Engineer: todas llevan #Devs, sean o
+  //      no Q&A.
+  [...QA,...NO_QA].forEach(n=>{
+    const m=r.modales[n];
+    if(m&&m.linkDevs!=='https://beonstudio.slack.com/archives/C02E05G1DLL')
+      fallas.push(`${n} es Engineer y no tiene el paso de #Devs con su link`);
   });
 
   // 3 · Lo que de verdad importa: la tarjeta y el modal cuentan lo mismo.
